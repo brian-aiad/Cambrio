@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { io } from 'socket.io-client';
 
-const server = process.env.CAMBRIO_LOAD_URL ?? 'http://localhost:3001';
+const server = process.env.CAMBRIO_LOAD_URL ?? 'http://localhost:3003';
 const visitorId = `reconnect-guest-${randomUUID()}`;
 const sockets = [];
 

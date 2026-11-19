@@ -16,7 +16,7 @@ export default defineConfig({
   webServer: [
     {
       command: 'npm run dev:server',
-      url: 'http://127.0.0.1:3001/api/health',
+      url: 'http://127.0.0.1:3003/api/health',
       reuseExistingServer: !process.env.CI,
       timeout: 30_000,
     },

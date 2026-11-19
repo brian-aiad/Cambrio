@@ -14,7 +14,7 @@ import { createPersistence } from './persistence.js';
 import { toPublicProfile } from './profile-api.js';
 import { RoomManager, type Membership } from './rooms.js';
 
-const port = Number(process.env.PORT ?? 3001);
+const port = Number(process.env.PORT ?? 3003);
 const production = process.env.NODE_ENV === 'production';
 const clientOrigin = process.env.CLIENT_ORIGIN || (production ? undefined : 'http://localhost:5173');
 const supabaseOrigin = safeOrigin(process.env.SUPABASE_URL);

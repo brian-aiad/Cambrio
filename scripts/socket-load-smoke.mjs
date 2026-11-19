@@ -3,7 +3,7 @@ import { io } from 'socket.io-client';
 
 const roomCount = Number(process.env.CAMBRIO_LOAD_ROOMS ?? 12);
 const playersPerRoom = 8;
-const server = process.env.CAMBRIO_LOAD_URL ?? 'http://localhost:3001';
+const server = process.env.CAMBRIO_LOAD_URL ?? 'http://localhost:3003';
 const sockets = [];
 const startedAt = performance.now();
 

@@ -3,7 +3,7 @@ import { once } from 'node:events';
 
 const npm = 'npm';
 const server = spawn(process.execPath, ['dist/server/index.js'], {
-  env: { ...process.env, NODE_ENV: 'test', PORT: '3001' },
+  env: { ...process.env, NODE_ENV: 'test', PORT: '3003' },
   stdio: 'inherit',
 });
 
@@ -33,7 +33,7 @@ async function waitForServer() {
   while (Date.now() < deadline) {
     if (serverExited) throw new Error('The release smoke server exited before becoming healthy.');
     try {
-      const response = await fetch('http://127.0.0.1:3001/api/health');
+      const response = await fetch('http://127.0.0.1:3003/api/health');
       if (response.ok) return;
     } catch {
       // The process can take a moment to bind on slower release machines.

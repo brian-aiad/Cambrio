@@ -12,7 +12,7 @@ copy .env.example .env
 npm run dev
 ```
 
-The web client runs at `http://localhost:5173`; the realtime server runs at `http://localhost:3001`. If Supabase variables are blank, Cambrio uses development-only in-memory identity, profiles, stats, and room checkpoints.
+The web client runs at `http://localhost:5173`; the realtime server runs at `http://localhost:3003`. If Supabase variables are blank, Cambrio uses development-only in-memory identity, profiles, stats, and room checkpoints.
 
 ## Validation
 

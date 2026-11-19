@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { io } from 'socket.io-client';
 
-const host = io('http://localhost:3001', { auth: { visitorId: 'runtime-host-12345' } });
-const guest = io('http://localhost:3001', { auth: { visitorId: 'runtime-guest-12345' } });
+const host = io('http://localhost:3003', { auth: { visitorId: 'runtime-host-12345' } });
+const guest = io('http://localhost:3003', { auth: { visitorId: 'runtime-guest-12345' } });
 const connected = (socket) => new Promise((resolve, reject) => {
   socket.once('connect', resolve);
   socket.once('connect_error', reject);
