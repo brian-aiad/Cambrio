@@ -24,7 +24,7 @@ jobs:
         run: |
           NODE_ENV=production npm start > /tmp/cambrio.log 2>&1 &
           for attempt in {1..30}; do
-            curl --fail --silent http://127.0.0.1:3001/api/health && exit 0
+            curl --fail --silent http://127.0.0.1:3003/api/health && exit 0
             sleep 1
           done
           cat /tmp/cambrio.log
