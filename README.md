@@ -1,5 +1,7 @@
 # Cambrio
 
+Read [AGENTS.md](AGENTS.md) for the shared OneDrive AI brain and the standard session workflow.
+
 Start with the [project structure and workspace guide](docs/PROJECT_STRUCTURE.md) to find source, assets, commands and shared context.
 
 Cambrio is a polished, server-authoritative online memory card game for 2–8 friends. Create a private room, share its link, and play immediately as a guest or with a persistent account.

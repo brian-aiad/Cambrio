@@ -1,5 +1,7 @@
 # Cambrio: project structure
 
+Read the [repository instructions](../AGENTS.md) for the shared OneDrive `WORKFLOW.md` and the required start, verification, publication and context-update steps.
+
 ## Purpose
 
 The multiplayer memory-card game, including the client, authoritative server and hosted API.
