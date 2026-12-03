@@ -12,8 +12,8 @@ Use the existing real project directory for this device:
 
 | Device | Canonical project |
 |---|---|
-| Windows | `%USERPROFILE%/Desktop/Projects/cambrio` |
-| Mac | `~/Code/Projects/cambrio` |
+| Windows | `%USERPROFILE%/Desktop/Projects/Cambrio` |
+| Mac | `~/Code/Projects/Cambrio` |
 
 Windows uses one real Desktop Projects folder. The Mac uses its real local Projects folder outside its iCloud-synced Desktop. These are actual folders, not project shortcuts. `OLD_Projects` inside each Projects directory retains older projects.
 
@@ -43,7 +43,7 @@ Use synthetic/local fixtures for write tests. Hosted checks may require separate
 
 ## Shared context
 
-Read the shared OneDrive `Downloads/AI_Brain/START_HERE.md`, then `Projects/cambrio/CONTEXT.md`. Keep current changes, checks, commit and remaining work there. The repository documents how the code works; the shared context records the current cross-device handoff.
+Read the shared OneDrive `Downloads/AI_Brain/START_HERE.md`, then `Projects/Cambrio/CONTEXT.md`. Keep current changes, checks, commit and remaining work there. The repository documents how the code works; the shared context records the current cross-device handoff.
 
 Original supplied material belongs in the brain's project `Assets/Originals` category when appropriate; optimized runtime assets stay in this repository. Store review packages under `Reviews` and source notes under `Notes/Sources`. Keep credentials, private operational data and dependencies device-local.
 

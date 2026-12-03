@@ -3,12 +3,12 @@
 <!-- AI_BRAIN_STANDARD:BEGIN -->
 ## Shared AI context
 
-The maintained project context is `Projects/cambrio/CONTEXT.md` inside the shared AI brain.
+The maintained project context is `Projects/Cambrio/CONTEXT.md` inside the shared AI brain.
 
 - Windows brain: `%USERPROFILE%\OneDrive\Downloads\AI_Brain`
 - Mac brain: `~/Library/CloudStorage/OneDrive-Personal/Downloads/AI_Brain`
-- Windows checkout: `%USERPROFILE%\Desktop\Projects\cambrio`
-- Mac checkout: `~/Code/Projects/cambrio`
+- Windows checkout: `%USERPROFILE%\Desktop\Projects\Cambrio`
+- Mac checkout: `~/Code/Projects/Cambrio`
 
 Before work, read the brain's `START_HERE.md`, `WORKFLOW.md`, and only the relevant project `CONTEXT.md`. Use this existing checkout. Inspect branch, status and remotes; preserve local changes, fetch the existing origin, and reconcile the intended shared branch before editing. Do not create another permanent clone or dated project folder for an iteration.
 
