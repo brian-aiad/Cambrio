@@ -522,6 +522,20 @@ input:focus { border-color: #7d77dc; box-shadow: 0 0 0 4px rgba(92,86,200,.09); 
   .dense-target-mode .target-focus-control .seat-identity b { font-size: 8px; }
 }
 
+/* The two rows of player buttons need space above the focused hand.
+   Prevent focus or a tap from scrolling the timer under the toolbar. */
+@media (max-height: 600px) and (max-width: 500px) and (orientation: portrait) {
+  .game-page { overflow: clip; }
+  .game-page.dense-target-mode .opponent-rail:has(.player-hand:nth-child(5)) {
+    padding-block: 0;
+    row-gap: 2px;
+  }
+  .game-page.dense-target-mode .opponent-rail:has(.player-hand:nth-child(5)) .player-hand.compact {
+    --card-w: 22px;
+    gap: 2px;
+  }
+}
+
 /* Wide phones in landscape still need all seven opponents in fixed memory positions. */
 @media (max-height: 500px) and (min-width: 540px) {
   .opponent-decision-stage, .decision-card-anchor { width: 42px; }.decision-owner { gap: 3px; padding: 3px 5px; }.decision-owner strong { max-width: 62px; font-size: 6px; }.decision-owner small { font-size: 4.5px; }

@@ -766,3 +766,26 @@ test('penalty columns stay tappable while picking an opponent and a slot', async
     }
   }
 });
+
+test('short portrait targeting keeps the timer and local hand fully inside the table', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const cards of [4, 5, 6]) {
+    await page.goto('/__visual-audit?scene=opponent-select&players=8&cards=' + cards);
+    await page.locator('.target-focus-control').last().click();
+    await expect(page.locator('.dense-target-panel')).toBeVisible();
+    const table = page.locator('.game-page');
+    // Focus navigation may scroll overflow:hidden containers even when
+    // the document is fixed. Reproduce the worst scroll position.
+    const metrics = await table.evaluate(node => {
+      node.scrollTop = node.scrollHeight;
+      const box = node.getBoundingClientRect();
+      const timer = node.querySelector('.countdown')!.getBoundingClientRect();
+      const hand = node.querySelector('.self-zone')!.getBoundingClientRect();
+      return { offset: node.scrollTop, top: timer.top - box.top, bottom: box.bottom - hand.bottom };
+    });
+    expect(metrics.offset).toBe(0);
+    expect(metrics.top).toBeGreaterThanOrEqual(0);
+    expect(metrics.bottom).toBeGreaterThanOrEqual(0);
+  }
+});

@@ -179,6 +179,12 @@ async function usePower(actor, turn) {
       await actor.locator('.target-focus-control').last().click();
       await wait(220);
       await shot(actor, 'focus-' + turn);
+      const timerVisible = await actor.locator('.countdown').evaluate((timer) => {
+        const box = timer.getBoundingClientRect();
+        const table = timer.closest('.game-page').getBoundingClientRect();
+        return box.top >= table.top && box.bottom <= table.bottom;
+      });
+      assert(timerVisible, 'The turn timer slipped behind the toolbar during targeting.');
       await click(actor, '.dense-target-cards .playing-card:enabled');
     } else await click(actor, '.playing-card.target-option:enabled');
     await wait(180);
