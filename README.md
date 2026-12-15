@@ -6,6 +6,8 @@ Start with the [project structure and workspace guide](docs/PROJECT_STRUCTURE.md
 
 Cambrio is a polished, server-authoritative online memory card game for 2–8 friends. Create a private room, share its link, and play immediately as a guest or with a persistent account.
 
+**Solo practice** deals a full two-player round against Nova. It uses the shared rules in the browser and records no online matches or stats. The opponent remembers cards from its own opening peek, draws and powers. It will call Cambrio after seven draws at the latest. A rematch deals a fresh deck and clears its memory.
+
 ## Local development
 
 Requirements: Node.js 22+ and npm 10+.
@@ -40,7 +42,7 @@ npm run stress:actions
 The production site is deployed from `main` to `https://cambrio.vercel.app`. Vercel serves the React client plus health, realtime, signal, current-profile, profile-update, and public-profile functions. A free Upstash Redis database stores authoritative room checkpoints, serializes simultaneous moves, publishes private-state-free revision signals, and provides optional profile persistence.
 
 1. Import this GitHub repository into a free Vercel project.
-2. Add `VITE_HTTP_TRANSPORT=true`, `KV_REST_API_URL`, and `KV_REST_API_TOKEN` to the Production environment. Keep the deployment on free plans with automatic paid upgrades disabled.
+2. Set `VITE_HTTP_TRANSPORT=true` and connect a free Upstash Redis store with the `CAMBRIO` prefix. Keep automatic upgrades off. The server reads `CAMBRIO_KV_REST_API_URL` and `CAMBRIO_KV_REST_API_TOKEN` together. The unprefixed KV and Upstash pairs remain supported when the prefixed pair is absent. A partial configuration fails the health check. Verify `/api/health` returns HTTP 200 and `state: redis` after deployment. It sends a bounded Redis PING and returns 503 on failure. Successful probes can be cached at the edge for 15 seconds.
 3. Add the optional Supabase URL and keys only when accounts, persistent profiles, and match history are required. Guest rooms work without account setup.
 4. Push to `main`; Vercel builds and promotes the new deployment automatically.
 

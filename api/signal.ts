@@ -1,11 +1,11 @@
+import { redisConfig } from '../src/server/redis-config.js';
 import { Redis } from '@upstash/redis';
 import { AuthService, type ServerIdentity } from '../src/server/auth.js';
 import { createPersistence } from '../src/server/persistence.js';
 import { RoomManager, type Membership, type RoomRuntime } from '../src/server/rooms.js';
 import { roomCodeSchema, roomSignalChannel } from '../src/shared/protocol.js';
 
-const redisUrl = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
-const redisToken = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
+const { url: redisUrl, token: redisToken } = redisConfig() ?? {};
 const redis = redisUrl && redisToken ? new Redis({ url: redisUrl, token: redisToken }) : undefined;
 const MAX_REQUEST_BYTES = 2 * 1024;
 

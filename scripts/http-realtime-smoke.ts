@@ -1,3 +1,4 @@
+import { redisConfig } from '../src/server/redis-config.js';
 import { config } from 'dotenv';
 import { Redis } from '@upstash/redis';
 import type { GameState } from '../src/shared/game.js';
@@ -8,8 +9,7 @@ config({ path: '.env.preview.local', override: true, quiet: true });
 
 const { default: realtime } = await import('../api/realtime.ts');
 const { default: liveSignal } = await import('../api/signal.ts');
-const redisUrl = process.env.KV_REST_API_URL!;
-const redisToken = process.env.KV_REST_API_TOKEN!;
+const { url: redisUrl, token: redisToken } = redisConfig() ?? {};
 if (!redisUrl || !redisToken) throw new Error('Pull the Vercel Preview environment before running this smoke test.');
 const redis = new Redis({ url: redisUrl, token: redisToken });
 let actionSequence = 0;

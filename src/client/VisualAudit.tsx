@@ -114,7 +114,9 @@ function makeRoom(scene: string, playerCount: number, activeIndex: number, viewe
     const revealWasRevoked = scene === 'opponent-reconnect' || scene === 'black-reconnect';
     for (const targetId of power.status === 'revealing' && !revealWasRevoked ? power.targets : []) revealTarget(players, targetId);
   }
+  if (scene === 'transfer-observer') game.transferPending = true;
   if (scene === 'transfer') {
+    game.transferPending = true;
     game.stackOpen = false;
     game.transfer = { fromPlayerId: self.id, toPlayerId: players[1].id, deadlineAt: Date.now() + 38_000 };
   }
@@ -242,6 +244,7 @@ function applyAuditAction(room: RoomView, action: { type: string; targetCardId?:
     if (recipient && cardIndex >= 0) {
       const [card] = self.cards.splice(cardIndex, 1);
       recipient.cards.push({ id: card.id, slot: Math.max(-1, ...recipient.cards.map((candidate) => candidate.slot)) + 1 });
+      game.transferPending = false;
       game.transfer = undefined;
     }
   } else if (action.type === 'CALL_CAMBIO') {

@@ -1,3 +1,4 @@
+import { redisConfig } from '../src/server/redis-config.ts';
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { config } from 'dotenv';
@@ -5,8 +6,7 @@ import { Redis } from '@upstash/redis';
 
 config({ path: '.env.preview.local', quiet: true });
 
-const redisUrl = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
-const redisToken = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
+const { url: redisUrl, token: redisToken } = redisConfig() ?? {};
 if (!redisUrl || !redisToken) throw new Error('Upstash Realtime smoke credentials are unavailable.');
 
 const redis = new Redis({ url: redisUrl, token: redisToken });

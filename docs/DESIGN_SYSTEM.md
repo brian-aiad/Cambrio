@@ -18,6 +18,12 @@ The custom Cambrio mark is a pair of offset cards connected by opposing arrows: 
 
 Card faces also use code-native SVG suit marks rather than operating-system suit glyphs. This keeps Hearts, Diamonds, Clubs, and Spades crisp and correctly proportioned from a compressed eight-player rail through the full-size local hand. Ranks use a restrained card-face type treatment so Q, 10, and the other crowded corners remain immediately legible.
 
+## Getting to the table
+
+The indigo entry screen pairs an illustrated hand with a single create/join form and a separate solo practice action. An invitation goes directly to the form on phones. A full invitation link and a plain code use the same input. Enter with a partial code keeps the player in that form.
+
+A private draw shows its points and any power available on discard. Portrait layouts reserve a separate decision area when space permits and hide the inactive piles when it does not. During a mandatory gift, only the giver gets targets. Other seats see a waiting message and cannot draw or select a power until the transfer ends.
+
 ## Spatial memory
 
 - Starting slots are always TL, TR, BL, BR. Removing or replacing a card never moves the other identities.

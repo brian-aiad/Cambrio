@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Arial,sans-serif" viewBox="0 0 300 174" fill="none" aria-hidden="true">
+  <defs>
+    <g id="entry-back">
+      <rect x="-48" y="-68" width="96" height="136" rx="10" fill="#5aa6e8" stroke="#191d43" stroke-width="3"/>
+      <rect x="-42" y="-62" width="84" height="124" rx="6" stroke="white" stroke-width="2"/>
+      <path d="M0 -50L34 0 0 50 -34 0Z M0 -36L24 0 0 36 -24 0Z" stroke="#252967" stroke-width="2"/>
+      <path d="M-13 -6Q0 -22 14 -6M7 -6H14V-13 M13 6Q0 22 -14 6M-7 6H-14V13" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <path id="entry-heart" d="M0 9C-22 -7 -6 -14 0 -6C6 -14 22 -7 0 9Z" fill="#c5344b"/>
+  </defs>
+  <use href="#entry-back" transform="translate(79 90) rotate(-22)"/>
+  <g transform="translate(126 77) rotate(-8)">
+    <rect x="-48" y="-68" width="96" height="136" rx="10" fill="#fff" stroke="#191d43" stroke-width="3"/>
+    <text x="-40" y="-39" fill="#1b1d36" font-size="25" font-weight="800">A</text>
+    <path d="M-30 -36Q-50 -18 -32 -22L-35 -17H-25L-28 -22Q-10 -18 -30 -36" fill="#1b1d36"/>
+  </g>
+  <use href="#entry-back" transform="translate(174 77) rotate(8)"/>
+  <g transform="translate(222 90) rotate(22)">
+    <rect x="-48" y="-68" width="96" height="136" rx="10" fill="white" stroke="#191d43" stroke-width="3"/>
+    <text x="-40" y="-39" fill="#c5344b" font-size="25" font-weight="800">K</text>
+    <use href="#entry-heart" transform="translate(-31 -27) scale(.8)"/>
+    <use href="#entry-heart" transform="translate(0 9) scale(2.7)"/>
+    <path d="M-17 -32L-8 -26 0 -38 8 -26 17 -32 13 -18H-13Z" fill="#68d7b2" stroke="#191d43" stroke-width="2.5" stroke-linejoin="round"/>
+    <use href="#entry-heart" transform="translate(31 45) rotate(180) scale(.8)"/>
+  </g>
+</svg>

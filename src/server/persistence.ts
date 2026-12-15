@@ -1,3 +1,4 @@
+import { redisConfig } from './redis-config.js';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { Redis } from '@upstash/redis';
 import { nanoid } from 'nanoid';
@@ -303,8 +304,7 @@ export class RedisPersistence implements Persistence {
 }
 
 export function createPersistence(): Persistence {
-  const redisUrl = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
-  const redisToken = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
+  const { url: redisUrl, token: redisToken } = redisConfig() ?? {};
   if (redisUrl && redisToken) return new RedisPersistence(redisUrl, redisToken);
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;

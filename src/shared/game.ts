@@ -173,6 +173,7 @@ export interface GameView {
   drawnCard?: CardView;
   power?: PowerState;
   transfer?: TransferState;
+  transferPending?: boolean;
   ending?: { triggerPlayerId: string; reason: EndingState['reason']; turnsRemaining: number };
   lastPublicEvent?: PublicGameEvent;
   results?: PlayerResult[];
@@ -507,6 +508,7 @@ export function projectGame(state: GameState, viewerId: string): GameView {
     deadlineAt: state.transfer?.deadlineAt ?? state.turn?.deadlineAt,
     drawnCard: drawn && state.turn?.playerId === viewerId ? cardView(drawn, -1, true) : undefined,
     power: state.turn?.playerId === viewerId ? state.turn.power : undefined,
+    transferPending: Boolean(state.transfer),
     transfer: state.transfer?.fromPlayerId === viewerId ? state.transfer : undefined,
     lastPublicEvent: state.lastPublicEvent,
     ending: state.ending

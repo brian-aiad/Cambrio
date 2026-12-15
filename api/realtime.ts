@@ -1,3 +1,4 @@
+import { redisConfig } from '../src/server/redis-config.js';
 import { Redis } from '@upstash/redis';
 import { nanoid } from 'nanoid';
 import { ZodError } from 'zod';
@@ -29,8 +30,7 @@ interface RealtimeResponse {
   left?: { message: string };
 }
 
-const redisUrl = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
-const redisToken = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
+const { url: redisUrl, token: redisToken } = redisConfig() ?? {};
 const redis = redisUrl && redisToken ? new Redis({ url: redisUrl, token: redisToken }) : undefined;
 const PRESENCE_STALE_MS = 18_000;
 const MAX_REQUEST_BYTES = 32 * 1024;
@@ -54,7 +54,7 @@ export default {
     }
 
     try {
-      const identity = await identityFromRequest(request);
+      const identity = await identityFromRequest(request, body.operation === 'action' && body.event === 'room:action');
       const response = body.operation === 'sync'
         ? await synchronize(identity, body.membership, body.presence)
         : await performAction(identity, body);
@@ -193,7 +193,7 @@ async function enforceActionRate(userId: string): Promise<void> {
   if (count > 60) throw new GameRuleError('RATE_LIMIT', 'Too many actions. Pause for a moment.');
 }
 
-async function identityFromRequest(request: Request): Promise<ServerIdentity> {
+async function identityFromRequest(request: Request, loadProfile: boolean): Promise<ServerIdentity> {
   const token = request.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (token) {
     const persistence = createPersistence();
@@ -204,6 +204,9 @@ async function identityFromRequest(request: Request): Promise<ServerIdentity> {
   // Preserve the legacy visitor namespace for unsigned hosted sessions so an
   // in-progress guest room survives a deployment that adds token support.
   const userId = `web_${visitorId}`;
+  // Sync and in-game commands only check ownership. The signed-in path
+  // above still verifies the token on every request.
+  if (!loadProfile) return { userId, anonymous: true };
   const profile = await createPersistence().getProfileByUser(userId);
   return profile ?? { userId, anonymous: true };
 }

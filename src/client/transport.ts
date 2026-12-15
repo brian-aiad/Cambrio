@@ -66,7 +66,6 @@ class HttpRealtimeTransport implements ClientTransport {
     window.addEventListener('pageshow', this.wakeWhenVisible);
     queueMicrotask(() => {
       if (!this.active) return;
-      this.setConnected(true);
       void this.poll();
     });
   }
@@ -103,8 +102,12 @@ class HttpRealtimeTransport implements ClientTransport {
   }
 
   private async action(event: 'room:action' | 'game:action', payload: unknown, milliseconds: number): Promise<ActionAck> {
-    const response = await this.request({ operation: 'action', event, payload, membership: this.membership }, milliseconds);
-    this.consume(response);
+    const membership = this.membership;
+    const response = await this.request({ operation: 'action', event, payload, membership }, milliseconds);
+    if (this.active && sameMembership(membership, this.membership)) {
+      this.consume(response);
+      if (!membership && this.membership) this.requestImmediatePoll();
+    }
     return response.ack ?? { clientActionId: '', ok: false, message: 'The server returned no acknowledgement.' };
   }
 
@@ -125,11 +128,18 @@ class HttpRealtimeTransport implements ClientTransport {
         // A leave, queue promotion, or new room action can finish while an
         // older sync is still in flight. That response belongs to the old
         // membership and must not resurrect or overwrite it.
-        if (sameMembership(requestedMembership, this.membership)) this.consume(response);
+        if (!this.active || !sameMembership(requestedMembership, this.membership)) return;
+        if (!response.state && !response.left) throw new Error('Could not sync the table.');
+        this.consume(response);
+      } else {
+        const response = await fetch(new URL('/api/health', this.endpoint), { signal: AbortSignal.timeout(5_000) });
+        if (!response.ok || !(await response.json()).ok) throw new Error('The live room service is unavailable.');
       }
+      if (!this.active) return;
       this.failures = 0;
       this.setConnected(true);
     } catch (error) {
+      if (!this.active) return;
       this.failures += 1;
       if (this.failures >= 2) this.setConnected(false);
       if (this.failures === 2) this.emitLocal('connect_error', error instanceof Error ? error : new Error('Realtime connection lost.'));
@@ -139,8 +149,9 @@ class HttpRealtimeTransport implements ClientTransport {
         if (this.pollRequested && !document.hidden) {
           this.pollRequested = false;
           queueMicrotask(() => void this.poll());
-        } else {
-          this.pollTimer = window.setTimeout(() => void this.poll(), document.hidden ? 2_000 : this.nextPollMilliseconds);
+        } else if (this.membership || this.failures) {
+          const delay = this.failures ? Math.min(10_000, 1000 * 2 ** Math.min(this.failures, 4)) : this.nextPollMilliseconds;
+          this.pollTimer = window.setTimeout(() => void this.poll(), document.hidden ? Math.max(2_000, delay) : delay);
         }
       }
     }
@@ -203,7 +214,7 @@ class HttpRealtimeTransport implements ClientTransport {
   }
 
   private followRoom(roomCode?: string) {
-    if (roomCode === this.signalRoomCode && this.signalController) return;
+    if (roomCode === this.signalRoomCode && (this.signalController || this.signalRetryTimer)) return;
     this.revisionScope.follow(roomCode);
     const generation = ++this.signalGeneration;
     this.signalController?.abort();
@@ -249,7 +260,10 @@ class HttpRealtimeTransport implements ClientTransport {
     } finally {
       if (this.signalController === controller) this.signalController = undefined;
       if (!controller.signal.aborted && this.active && generation === this.signalGeneration && roomCode === this.signalRoomCode) {
-        this.signalRetryTimer = window.setTimeout(() => void this.openSignalStream(roomCode, generation), 1_000);
+        this.signalRetryTimer = window.setTimeout(() => {
+          this.signalRetryTimer = undefined;
+          void this.openSignalStream(roomCode, generation);
+        }, 1_000);
       }
     }
   }

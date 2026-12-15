@@ -4,6 +4,8 @@ import '@fontsource-variable/bricolage-grotesque';
 import { App } from './App.js';
 import { VisualAuditApp } from './VisualAudit.js';
 import './styles.css';
+import './entry.css';
+import './table-layout.css';
 
 const visualAudit = import.meta.env.DEV && window.location.pathname === '/__visual-audit';
 const application = visualAudit ? <VisualAuditApp /> : <App />;

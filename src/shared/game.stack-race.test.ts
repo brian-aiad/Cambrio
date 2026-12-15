@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyGameCommand, createGame, type GameState, type Rank, type Suit } from './game.js';
+import { applyGameCommand, createGame, projectGame, type GameState, type Rank, type Suit } from './game.js';
 
 const participants = Array.from({ length: 8 }, (_, index) => ({ id: `p${index + 1}`, userId: `u${index + 1}`, name: `Player ${index + 1}` }));
 const random = () => 0.41;
@@ -89,6 +89,13 @@ describe('authoritative stack race classification', () => {
     state.cards[losingCard].rank = '6';
     const won = applyGameCommand(state, { type: 'STACK_ATTEMPT', playerId: actor.id, targetCardId: opponentCard, discardGeneration: generation }, 2_010, random);
     expect(won.state.transfer).toMatchObject({ fromPlayerId: actor.id, toPlayerId: owner.id });
+    for (const viewer of [owner, loser]) {
+      const view = projectGame(won.state, viewer.id);
+      expect(view.transferPending).toBe(true);
+      expect(view.transfer).toBeUndefined();
+    }
+    const gifted = applyGameCommand(won.state, { type: 'TRANSFER_CARD', playerId: actor.id, cardId: actor.cards[0] }).state;
+    expect(projectGame(gifted, owner.id).transferPending).toBe(false);
     const lost = applyGameCommand(won.state, { type: 'STACK_ATTEMPT', playerId: loser.id, targetCardId: losingCard, discardGeneration: generation }, 2_011, random);
     expect(lost).toMatchObject({ outcome: 'stack_race_lost', actorPlayerId: actor.id, effects: [] });
     expect(lost.state.transfer).toEqual(won.state.transfer);
