@@ -501,19 +501,14 @@ input:focus { border-color: #7d77dc; box-shadow: 0 0 0 4px rgba(92,86,200,.09); 
   .dense-target-mode .opponent-rail:has(.player-hand:nth-child(5)) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 3px; overflow: visible; padding: 1px 4px 5px; mask-image: none; }
   .dense-target-mode .opponent-rail:has(.player-hand:nth-child(5)) .player-hand.compact { width: 100%; min-width: 0; flex: initial; }
   .dense-target-mode .target-focus-control .seat-identity b { font-size: 9px; }
-  .dense-target-mode .interaction-prompt.dense-selecting { width: min(104px, 29vw); max-width: none; min-height: 0; left: max(8px, env(safe-area-inset-left)); bottom: max(9px, env(safe-area-inset-bottom)); translate: 0; flex-direction: column; gap: 4px; padding: 6px; }
-  .dense-target-mode .interaction-prompt.dense-selecting .text-button { width: 100%; min-height: 32px; padding: 3px; }
   .dense-target-mode.has-focused-target .interaction-prompt.dense-selecting { display: none; }
   .dense-target-mode .interaction-prompt.dense-selecting .action-sequence, .dense-target-mode .interaction-prompt.dense-selecting .stack-still-open { display: none; }
   .dense-target-mode .interaction-prompt.dense-selecting .prompt-copy { text-align: center; }
-  .dense-target-mode:not(.has-focused-target) .table-center { opacity: .72; }
 }
 
 @media (max-height: 680px) and (max-width: 500px) and (orientation: portrait) {
   .dense-target-mode .target-focus-control .seat-identity small { display: none; }
   .dense-target-mode .self-zone { top: -2px; }
-  .dense-target-mode .dense-target-panel { top: 51%; gap: 5px; padding: 7px 9px 9px; }
-  .dense-target-mode .dense-target-cards { --focus-card-w: 47px; gap: 6px; }
 }
 
 @media (max-width: 350px) and (orientation: portrait) {

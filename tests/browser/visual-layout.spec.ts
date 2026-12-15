@@ -741,3 +741,28 @@ test('eight-seat draws, choices and gifts leave every hand and the call button c
     }
   }
 });
+
+test('penalty columns stay tappable while picking an opponent and a slot', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [width, height] of [[320, 568], [375, 667], [390, 844], [412, 915], [430, 932]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/__visual-audit?scene=opponent-select&players=8&cards=6');
+    for (const step of ['choose opponent', 'choose slot']) {
+      if (step === 'choose slot') {
+        await page.locator('.target-focus-control').last().click();
+        const order = await page.locator('.dense-target-slot').evaluateAll(slots => slots
+          .map(el => ({ label: el.getAttribute('data-position'), rect: el.getBoundingClientRect() }))
+          .sort((a, b) => a.rect.top - b.rect.top || a.rect.left - b.rect.left)
+          .map(slot => slot.label));
+        expect(order).toEqual(['TL', 'TR', '+1', 'BL', 'BR', '+2']);
+      }
+      const cards = page.locator('.player-hand .playing-card:enabled');
+      await expect(cards).toHaveCount(48);
+      const blocked = await cards.evaluateAll(nodes => nodes.filter(card => {
+        const box = card.getBoundingClientRect();
+        return !card.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      }).map(card => card.getAttribute('aria-label')));
+      expect(blocked, width + ' ' + step).toEqual([]);
+    }
+  }
+});
