@@ -83,6 +83,7 @@ const created = await roomAction(clients[0], { type: 'ROOM_CREATE', name: 'Brian
 if (!created.ack?.ok || !created.membership) throw new Error(`Room creation failed: ${created.ack?.message}`);
 const code = created.membership.roomCode;
 const signalController = new AbortController();
+const viewController = new AbortController();
 
 try {
   const foreignSignal = await liveSignal.fetch(new Request('https://cambrio.vercel.app/api/signal', {
@@ -121,7 +122,26 @@ try {
   if (starts.filter((result) => result.ack?.ok).length !== 1) throw new Error('Rapid deal taps started more than one round.');
   await Promise.all(clients.map((client) => sync(client)));
 
-  await Promise.all(clients.map((client) => gameAction(client, { type: 'INITIAL_PEEK_START' })));
+  const viewer = clients[1];
+  const stream = await liveSignal.fetch(new Request('https://cambrio.vercel.app/api/signal', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-visitor-id': viewer.visitorId },
+    body: JSON.stringify({ membership: viewer.membership, streamViews: true }),
+    signal: AbortSignal.any([viewController.signal, AbortSignal.timeout(12_000)]),
+  }));
+  if (!stream.body || stream.headers.get('x-cambrio-stream') !== 'views-v1') throw new Error('Missing view stream.');
+  const views = readSignalFrames(stream.body);
+  await nextSignalFrame(views, (frame) => frame[0] === 'subscribe');
+  const peek = await gameAction(clients[0], { type: 'INITIAL_PEEK_START' });
+  const projected = JSON.parse((await nextSignalFrame(views, (frame) => frame[0] === 'view'))[2]) as RoomView;
+  if (projected.code !== code || projected.selfPlayerId !== viewer.membership!.playerId ||
+      projected.revision !== peek.state?.revision || !projected.game ||
+      projected.game.players.some(player => player.cards.some(card => card.rank || card.suit))) {
+    throw new Error('An observer received an incorrect view during the opening peek.');
+  }
+  viewController.abort();
+  await views.return(undefined).catch(() => undefined);
+  await Promise.all(clients.slice(1).map((client) => gameAction(client, { type: 'INITIAL_PEEK_START' })));
   await Promise.all(clients.map((client) => gameAction(client, { type: 'INITIAL_PEEK_END' })));
   await Promise.all(clients.map((client) => sync(client)));
   if (clients.some((client) => client.state?.game?.phase !== 'playing')) throw new Error('The eight private peeks did not settle into one playing state.');
@@ -179,11 +199,12 @@ try {
     privateProjections: 'no leaked ranks, suits, or face IDs',
     requestBoundaries: 'foreign origins, stolen memberships, malformed JSON, and oversized payloads rejected',
     stackRace: '8 requests / 1 winner',
-    pushSignal: 'authenticated stream woke on a committed room revision',
+    pushSignal: 'revision wake-up and authenticated viewer projection with concealed opponent peek',
     hostRemoval: 'removed player receives the exact reason',
     storage: 'Upstash free',
   }));
 } finally {
+  viewController.abort();
   signalController.abort();
   await redis.del(`cambrio:room:${code}`);
 }

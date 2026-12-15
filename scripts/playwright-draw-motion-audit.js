@@ -12,7 +12,7 @@ async (page) => {
   const drawStart = await page.locator('.swap-flight-layer.draw .card-flight').boundingBox();
   const startDistance = deckStart && drawStart ? Math.hypot((drawStart.x + drawStart.width / 2) - (deckStart.x + deckStart.width / 2), (drawStart.y + drawStart.height / 2) - (deckStart.y + deckStart.height / 2)) : Infinity;
   if (startDistance > 90) throw new Error(`Draw flight did not begin at the deck (${Math.round(startDistance)}px away).`);
-  await page.waitForTimeout(270);
+  await page.waitForTimeout(75);
   const drawMiddle = await page.locator('.swap-flight-layer.draw .card-flight').boundingBox();
   if (!drawMiddle || Math.hypot(drawMiddle.x - drawStart.x, drawMiddle.y - drawStart.y) < 24) throw new Error('Drawn card did not visibly travel away from the deck.');
   await page.screenshot({ path: `${outputRoot}/draw-flight-mid-390x844.png` });
@@ -22,7 +22,7 @@ async (page) => {
   await page.waitForTimeout(70);
   if (await page.locator('.swap-flight-layer.discard .card-flight').count() !== 1) throw new Error('Discarding the drawn card did not launch a card flight.');
   if ((await page.locator('.card-flight').getAttribute('data-flight-card')) !== 'audit-drawn') throw new Error('Discard flight is not carrying the drawn card.');
-  await page.waitForTimeout(520);
+  await page.waitForTimeout(100);
   if ((await page.locator('.flight-front strong').textContent()) !== '10') throw new Error('Discard flight did not reveal the authoritative rank.');
   await page.screenshot({ path: `${outputRoot}/draw-discard-mid-390x844.png` });
   await page.waitForTimeout(440);

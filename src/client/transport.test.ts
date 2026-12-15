@@ -1,6 +1,7 @@
+import { parseSignalFrame } from '../shared/signal.js';
 import { describe, expect, it } from 'vitest';
 import type { RoomView } from '../shared/protocol.js';
-import { acceptRoomRevision, parseSignalFrame, RoomRevisionScope, roomViewFingerprint, sameMembership } from './transport.js';
+import { acceptRoomRevision, RoomRevisionScope, roomViewFingerprint, sameMembership } from './transport.js';
 
 const room = (revision: number, phase: RoomView['phase'] = 'lobby'): RoomView => ({
   code: 'PLAY2458',

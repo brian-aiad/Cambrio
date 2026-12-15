@@ -43,7 +43,7 @@ This matrix records the release checks for the server-authoritative rules and th
 - Hard reload during initial peek revokes every temporary face; hard reload after drawing restores the exact pending card and accepts no duplicate draw.
 - Three live browsers verify simultaneous disconnects, partial recovery, host removal of the remaining offline seat, voluntary host departure, control transfer, and a correctly scored forfeit result.
 - Hosted request boundaries reject foreign browser origins, malformed JSON, and payloads larger than 32 KiB.
-- Authenticated Upstash publish/subscribe delivery wakes a seated browser on the committed room revision without exposing room state; foreign origins and stolen memberships cannot open the stream. Polling remains the tested fallback.
+- Redis publishes a revision and actor ID. The authenticated SSE handler loads the room for each committed update, checks the seat and builds a viewer-specific projection. Tests cover fragmented frames, stale updates, seat removal, fallback reads and concealment of the opening peek. Foreign origins and stolen memberships cannot open the stream.
 - Monotonic client revision checks reject a late older poll after a newer action response, while revision-only heartbeats do not force duplicate visual renders.
 - Global game-version checks reject delayed turn/power decisions; discard-generation checks keep legitimate stack races concurrent.
 
@@ -72,7 +72,7 @@ Live-browser acceptance flows exercise the actual Socket.IO application rather t
 
 The practice suite simulates 100 matches through scoring and covers private peeks, keyboard play, rematch, exit, full invite URL entry and incomplete codes. The hosted connection tests exercise failed probes, recovery, idle polling and stale responses after disconnect. Transfer tests verify the public waiting state without giving observers private instructions. Geometry tests check the drawn decision against visible piles and the local hand. Use the runner output for current test counts.
 
-The production-preview performance audit uses a four-times CPU slowdown and mobile-3G network profile. Its current cold-load result is 1.46 s first contentful paint, 1.39 s load, four requests, and 185 KiB transferred. A warmed draw transition samples at 11.8 ms p95 frame interval; input becomes responsive in 31 ms. The audit keeps card motion on transform/opacity paths and includes reduced-motion coverage.
+The production-preview performance audit uses a four-times CPU slowdown and mobile-3G network profile. Its historical cold-load result was 1.46 s first contentful paint, 1.39 s load, four requests, and 185 KiB transferred. A warmed draw transition samples at 11.8 ms p95 frame interval; input becomes responsive in 31 ms. The audit keeps card motion on transform/opacity paths and includes reduced-motion coverage.
 
 ## Release commands
 

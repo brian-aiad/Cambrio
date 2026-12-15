@@ -1,4 +1,5 @@
 import { io } from 'socket.io-client';
+import { parseSignalFrame, roomSignalChannel } from '../shared/signal.js';
 import type { ActionAck, RoomView, ServerNotice } from '../shared/protocol.js';
 import type { ClientSession } from './auth.js';
 
@@ -46,6 +47,7 @@ class HttpRealtimeTransport implements ClientTransport {
   private polling = false;
   private failures = 0;
   private nextPollMilliseconds = 900;
+  private activeDeadline?: number;
   private lastPresenceAt = 0;
   private readonly revisionScope = new RoomRevisionScope();
   private pollRequested = false;
@@ -57,6 +59,7 @@ class HttpRealtimeTransport implements ClientTransport {
   private retiringSignal?: AbortController;
   private signalRetryTimer?: number;
   private signalGeneration = 0;
+  private streamingViews = false;
   private readonly endpoint: string;
   private readonly signalEndpoint: string;
 
@@ -164,7 +167,14 @@ class HttpRealtimeTransport implements ClientTransport {
           this.pollRequested = false;
           queueMicrotask(() => void this.poll());
         } else if (this.membership || this.failures) {
-          const delay = this.failures ? Math.min(10_000, 1000 * 2 ** Math.min(this.failures, 4)) : this.nextPollMilliseconds;
+          // The live stream pushes commits. Keep an independent safety poll
+          // for missed publications, disconnected seats and server deadlines.
+          // Only the acting seat aligns its next sync with expiry. The
+          // server advances the clock under lock and publishes to the rest.
+          const untilExpiry = (this.activeDeadline ?? 0) - Date.now();
+          const interval = this.streamingViews ? 1_250 : this.nextPollMilliseconds;
+          const cadence = untilExpiry > 0 ? Math.min(interval, untilExpiry + 10) : interval;
+          const delay = this.failures ? Math.min(10_000, 1000 * 2 ** Math.min(this.failures, 4)) : cadence;
           this.pollTimer = window.setTimeout(() => void this.poll(), document.hidden ? Math.max(2_000, delay) : delay);
         }
       }
@@ -210,12 +220,15 @@ class HttpRealtimeTransport implements ClientTransport {
     if (response.state && !acceptRoomRevision(this.revisionScope.latestRevision, response.state.revision) &&
         response.state.code === this.revisionScope.roomCode) return;
     if (response.membership) {
+      const membershipBefore = this.membership;
       this.membership = response.membership;
-      storeHttpMembership(response.membership);
+      if (!sameMembership(membershipBefore, response.membership)) storeHttpMembership(response.membership);
       this.followRoom(response.membership.roomCode);
     }
     if (response.state) {
-      this.nextPollMilliseconds = response.state.game?.paused ? 900 : response.state.game?.stackOpen ? 250 : response.state.phase === 'lobby' ? 900 : 650;
+      const { game, selfPlayerId, phase } = response.state;
+      this.nextPollMilliseconds = game?.paused ? 900 : game?.stackOpen ? 250 : phase === 'lobby' ? 900 : 650;
+      this.activeDeadline = game && !game.paused && game.activePlayerId === selfPlayerId ? game.deadlineAt : undefined;
       // Polls and actions are intentionally concurrent. A slow poll must never
       // overwrite a newer action response and make the table jump backward.
       if (this.revisionScope.accept(response.state)) this.emitLocal('room:state', response.state);
@@ -241,6 +254,7 @@ class HttpRealtimeTransport implements ClientTransport {
     window.clearTimeout(this.catchUpTimer);
     this.catchUpTimer = undefined;
     this.signalController = undefined;
+    this.streamingViews = false;
     this.signalRoomCode = roomCode;
     if (roomCode && this.active) void this.openSignalStream(roomCode, generation);
   }
@@ -266,7 +280,7 @@ class HttpRealtimeTransport implements ClientTransport {
           'x-visitor-id': this.session.visitorId,
           ...(this.session.token ? { Authorization: `Bearer ${this.session.token}` } : {}),
         },
-        body: JSON.stringify({ membership: this.membership }),
+        body: JSON.stringify({ membership: this.membership, streamViews: true }),
         cache: 'no-store',
         signal: controller.signal,
       });
@@ -279,6 +293,7 @@ class HttpRealtimeTransport implements ClientTransport {
         if (done || controller.signal.aborted || generation !== this.signalGeneration) break;
         if (renew === undefined && this.signalController === controller) {
           retirePrevious();
+          this.streamingViews = response.headers.get('x-cambrio-stream') === 'views-v1';
           renew = window.setTimeout(() => {
             if (this.signalController === controller) void this.openSignalStream(roomCode, generation);
           }, 48_000);
@@ -298,6 +313,7 @@ class HttpRealtimeTransport implements ClientTransport {
       const current = this.signalController === controller;
       if (current) {
         retirePrevious();
+        this.streamingViews = false;
         this.signalController = undefined;
       }
       if (current && !controller.signal.aborted && this.active && generation === this.signalGeneration && roomCode === this.signalRoomCode) {
@@ -312,6 +328,15 @@ class HttpRealtimeTransport implements ClientTransport {
   private consumeSignalFrame(rawFrame: string) {
     try {
       const frame = parseSignalFrame(rawFrame);
+      if (frame?.[0] === 'view') {
+        const membership = this.membership;
+        if (!membership || !this.connected || document.hidden || frame[1] !== roomSignalChannel(membership.roomCode)) return;
+        const view = JSON.parse(String(frame[2])) as RoomView;
+        if (view.code !== membership.roomCode || view.selfPlayerId !== membership.playerId ||
+            !Number.isSafeInteger(view.revision) || view.revision <= this.revisionScope.latestRevision) return;
+        this.consume({ connected: true, state: view });
+        return;
+      }
       if (!frame || frame[0] !== 'message') return;
       const signal = typeof frame[2] === 'string' ? JSON.parse(frame[2]) as { revision?: unknown; actorPlayerId?: unknown } : frame[2] as { revision?: unknown; actorPlayerId?: unknown } | undefined;
       if (signal?.actorPlayerId === this.membership?.playerId) return;
@@ -423,18 +448,6 @@ export class RoomRevisionScope {
     if (fingerprint === this.lastFingerprint) return false;
     this.lastFingerprint = fingerprint;
     return true;
-  }
-}
-
-export function parseSignalFrame(rawFrame: string): unknown[] | undefined {
-  try {
-    const parsed = JSON.parse(rawFrame) as unknown;
-    return Array.isArray(parsed) ? parsed : undefined;
-  } catch {
-    const firstComma = rawFrame.indexOf(',');
-    const secondComma = rawFrame.indexOf(',', firstComma + 1);
-    if (firstComma <= 0 || secondComma <= firstComma) return undefined;
-    return [rawFrame.slice(0, firstComma), rawFrame.slice(firstComma + 1, secondComma), rawFrame.slice(secondComma + 1)];
   }
 }
 

@@ -91,9 +91,7 @@ export const gameActionSchema = z.discriminatedUnion('type', [
 export type RoomAction = z.infer<typeof roomActionSchema>;
 export type GameAction = z.infer<typeof gameActionSchema>;
 
-export function roomSignalChannel(roomCode: string): string {
-  return `cambrio:signal:${roomCode.toUpperCase()}`;
-}
+export { roomSignalChannel } from './signal.js';
 
 export function toGameCommand(action: GameAction, playerId: string): GameCommand {
   const { clientActionId: _, expectedVersion: __, ...command } = action;

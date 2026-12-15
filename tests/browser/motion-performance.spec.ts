@@ -424,3 +424,30 @@ test('a wrong stack visibly deals its penalty from the deck to the exact stable 
   await expect(page.locator('.self-zone .hand-slot')).toHaveCount(5);
   await expect(page.locator('.swap-flight-layer')).toHaveCount(0, { timeout: 1_500 });
 });
+
+test('a local discard carries its visible face and never paints the source twice', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/__visual-audit?scene=awaiting&players=8&cards=6&latency=95');
+  await page.locator('.deck-card').click();
+  await expect(page.locator('.drawn-panel .playing-card')).toBeVisible();
+  const result = await page.evaluate(async () => {
+    const button = document.querySelector<HTMLButtonElement>('.discard-drawn')!;
+    return new Promise((resolve) => {
+      const observer = new MutationObserver(() => {
+        const flight = document.querySelector('.card-flight[data-flight-to="Discard"]');
+        if (!flight) return;
+        observer.disconnect();
+        const face = flight.querySelector('.flight-front')!;
+        const panel = document.querySelector('.drawn-panel');
+        resolve({
+          visible: getComputedStyle(face).opacity,
+          rank: face.querySelector('strong')?.textContent,
+          source: panel ? getComputedStyle(panel).opacity : '0',
+        });
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+      button.click();
+    });
+  });
+  expect(result).toEqual({ visible: '1', rank: '10', source: '0' });
+});

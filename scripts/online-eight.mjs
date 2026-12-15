@@ -49,7 +49,7 @@ async function guest(i, url) {
   page.setDefaultTimeout(14000);
   page.on('pageerror', (e) => errors.push([i, e.message.slice(0, 150)]));
   page.on('response', (response) => {
-    if (response.url().endsWith('/api/signal')) streams.push([i, response.status(), Date.now() - started]);
+    if (response.url().endsWith('/api/signal')) streams.push([i, response.status(), Date.now() - started, response.headers()['x-cambrio-stream']]);
   });
   page.on('requestfinished', (req) => {
     if (!req.url().endsWith('/api/realtime')) return;
@@ -401,6 +401,7 @@ try {
   const perf = await all((p) => p.evaluate(() => ({ samples: window.samples, flights: window.flights })).catch(() => null));
   const summary = {
     turns,
+    elapsedMs: Date.now() - started,
     rematch,
     penalty,
     transfer,

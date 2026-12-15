@@ -1,3 +1,5 @@
+import { projectRoomStream } from './room-stream.js';
+import { roomSignalChannel } from '../shared/protocol.js';
 import { describe, expect, it, vi } from 'vitest';
 import type { GameAction, RoomAction } from '../shared/protocol.js';
 import type { ServerIdentity } from './auth.js';
@@ -536,5 +538,53 @@ describe('RoomManager integration', () => {
     const room = (await manager.get(hostMembership.roomCode))!;
     expect(room.waiting.some((candidate) => candidate.id === waitingMembership.playerId)).toBe(false);
     expect(room.disconnectGrace[waitingMembership.playerId]).toBeUndefined();
+  });
+});
+
+describe('personalized room streams', () => {
+  it('projects a fragmented wake-up only for its viewer and rechecks a removed seat', async () => {
+    const { persistence, manager, hostMembership, guestMembership } = await startedRoom();
+    const room = (await manager.get(hostMembership.roomCode))!;
+    const channel = roomSignalChannel(room.code);
+    const input = new TransformStream<Uint8Array, Uint8Array>();
+    const writer = input.writable.getWriter();
+    const reader = projectRoomStream(input.readable, guestMembership, guest.userId, persistence).getReader();
+    const send = (part: string) => writer.write(new TextEncoder().encode(part));
+    const next = async () => new TextDecoder().decode((await reader.read()).value);
+
+    // Neither the other player's authorized peek nor fields injected into a
+    // notification may appear in this guest's projection.
+    await manager.handleGameAction(hostMembership, gameAction({ type: 'INITIAL_PEEK_START' }, room.game!.version));
+    expect(manager.view(room, hostMembership.playerId).game!.players.flatMap(p => p.cards).filter(c => c.rank)).toHaveLength(2);
+    const wake = { revision: room.checkpointVersion, actorPlayerId: hostMembership.playerId, unexpected: 'ignore' };
+    const first = next();
+    await send('data: mess');
+    await send(`age,${channel},${JSON.stringify(wake)}\r\n\r\n`);
+    expect(await first).toBe(`data: view,${channel},${JSON.stringify(manager.view(room, guestMembership.playerId))}\n\n`);
+
+    const second = reader.read();
+    await persistence.deleteRoom(room.code);
+    await send(`data: message,${channel},{"revision":${room.checkpointVersion + 1}}\n\n`);
+    expect((await second).done).toBe(true);
+  });
+
+  it('drops duplicate and own signals, and falls back to a revision if a fresh projection is unavailable', async () => {
+    const { persistence, manager, hostMembership } = await startedRoom();
+    const room = (await manager.get(hostMembership.roomCode))!;
+    const channel = roomSignalChannel(room.code);
+    const load = vi.spyOn(persistence, 'loadRoom').mockRejectedValueOnce(new Error('request timed out'));
+    const signals = [
+      ['message', channel, { actorPlayerId: hostMembership.playerId, revision: 3 }],
+      ['message', channel, { revision: room.checkpointVersion }],
+      ['message', channel, { revision: room.checkpointVersion }],
+      ['message', channel, { revision: room.checkpointVersion }],
+    ];
+    const stream = new ReadableStream<Uint8Array>({ start(controller) {
+      for (const signal of signals) controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(signal)}\n\n`));
+      controller.close();
+    } });
+    const output = await new Response(projectRoomStream(stream, hostMembership, host.userId, persistence)).text();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(output).toBe(`data: message,${channel},{"revision":${room.checkpointVersion}}\n\ndata: view,${channel},${JSON.stringify(manager.view(room, hostMembership.playerId))}\n\n`);
   });
 });

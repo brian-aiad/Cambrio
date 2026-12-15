@@ -1,3 +1,4 @@
+import { projectRoomStream } from '../src/server/room-stream.js';
 import { redisConfig } from '../src/server/redis-config.js';
 import { Redis } from '@upstash/redis';
 import { AuthService, type ServerIdentity } from '../src/server/auth.js';
@@ -21,9 +22,11 @@ export default {
     const rawBody = await request.text();
     if (new TextEncoder().encode(rawBody).byteLength > MAX_REQUEST_BYTES) return Response.json({ error: 'Request too large.' }, { status: 413 });
 
-    let membership: Membership | undefined;
+    let membership: Membership;
+    let streamViews = false;
     try {
-      const parsed = JSON.parse(rawBody) as { membership?: Membership };
+      const parsed = JSON.parse(rawBody) as { membership?: Membership; streamViews?: boolean };
+      streamViews = parsed.streamViews === true;
       const code = roomCodeSchema.parse(parsed.membership?.roomCode);
       if (!parsed.membership?.playerId || typeof parsed.membership.waiting !== 'boolean') throw new Error('INVALID_MEMBERSHIP');
       membership = { ...parsed.membership, roomCode: code };
@@ -37,7 +40,8 @@ export default {
     } catch {
       return Response.json({ error: 'Authentication required.' }, { status: 401 });
     }
-    const manager = new RoomManager(createPersistence());
+    const persistence = createPersistence();
+    const manager = new RoomManager(persistence);
     const room = await manager.get(membership.roomCode);
     if (!room || !ownsSeat(room, membership, identity)) return Response.json({ error: 'Room membership is no longer active.' }, { status: 403 });
 
@@ -48,10 +52,14 @@ export default {
       signal: request.signal,
     });
     if (!upstream.ok || !upstream.body) return Response.json({ error: 'Live signal stream could not start.' }, { status: 502 });
-    return new Response(upstream.body, {
+    // Redis carries revision numbers only. Project separately for this one
+    // authenticated connection, checking ownership again on every update.
+    const body = streamViews ? projectRoomStream(upstream.body, membership, identity.userId, persistence) : upstream.body;
+    return new Response(body, {
       status: 200,
       headers: {
         'Content-Type': 'text/event-stream; charset=utf-8',
+        ...(streamViews ? { 'X-Cambrio-Stream': 'views-v1' } : {}),
         'Cache-Control': 'no-cache, no-store, no-transform',
         'X-Content-Type-Options': 'nosniff',
       },

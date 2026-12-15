@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom';
 import { cardPath } from './card-path.js';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Check, CircleHelp, Copy, UserRound, Volume2, VolumeX, Waves, X } from 'lucide-react';
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { nanoid } from 'nanoid';
 import { cardScore, powerFor, MAX_HAND_CARDS, type CardView, type GameView, type PlayerView, type PowerKind } from '../shared/game.js';
@@ -428,7 +428,7 @@ export function GameTable({ room, send, sendRoom, practice = false }: { practice
         const kind = previous.stackOpen && source.zone === 'hand' ? 'stack' : 'discard';
         const publicCard = publicCardLabel(game.discard);
         const discard: TableLocation = { zone: 'discard' };
-        const discarded: TableMovement = { cardId: current.discardId, from: source, to: discard, face: game.discard, faceDirection: 'reveal' };
+        const discarded: TableMovement = { cardId: current.discardId, from: source, to: discard, face: game.discard, faceDirection: source.zone === 'drawn' ? 'shown' : 'reveal' };
         // A coalesced draw + replacement can start on a stackable discard.
         // Only a new card occupying the same position identifies a replacement.
         const enteringHand = source.zone === 'hand' && [...current.locations.entries()].find(([cardId, location]) =>
@@ -620,22 +620,22 @@ export function GameTable({ room, send, sendRoom, practice = false }: { practice
 
   return (
     <motion.main className={`game-page ${game.players.length <= 4 ? 'table-roomy' : game.players.length <= 6 ? 'table-compact' : 'table-dense'} ${stackAvailable ? 'stack-mode' : ''} ${selectingPower ? 'target-mode' : ''} ${targetsOpponents ? 'target-opponents' : ''} ${denseTargetMode ? 'dense-target-mode' : ''} ${focusedOpponent ? 'has-focused-target' : ''} ${transferring ? 'transfer-mode' : ''} ${revealVisible ? 'reveal-focus-mode' : ''} ${paused ? 'is-paused' : ''} ${tableCue ? 'motion-locked' : ''}`} style={{ '--table-flight-duration': tableCue ? `${flightDuration(tableCue.kind)}s` : undefined } as CSSProperties} initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }}>
-      <div className="game-status"><span className="room-pill" data-short={room.code.slice(-4)} title={`Room ${room.code}`} aria-label={`Room ${room.code}`}>{room.code}</span><TurnBanner game={game} self={self} pendingDecision={pendingDecision} /><Countdown deadline={game.deadlineAt} pausedMs={game.paused?.remainingMs} /></div>
+      <div className="game-status"><span className="room-pill" data-short={room.code.slice(-4)} title={`Room ${room.code}`} aria-label={`Room ${room.code}`}>{room.code}</span><TurnBanner game={game} self={self} pendingDecision={pendingDecision} /><Countdown key={game.paused ? "paused" : game.deadlineAt} deadline={game.deadlineAt} pausedMs={game.paused?.remainingMs} /></div>
       <section className="opponent-rail" aria-label="Other players" style={{ '--opponent-count': Math.max(1, opponents.length) } as CSSProperties}>
         {opponents.map((opponent) => <PlayerHand key={opponent.id} player={opponent} compact recipient={game.transfer?.toPlayerId === opponent.id} recentActor={tableCue?.actorPlayerId === opponent.id} canInteract={() => denseTargetMode ? stackAvailable : canInteract(opponent)} highlight={() => denseTargetMode ? false : isContextTarget(opponent)} targetCue={denseTargetMode ? undefined : targetCue(opponent)} selectionKind={selectionKind} selectedCards={power?.targets} pendingCardId={pendingCardId} arrivingSlots={flightSlots(tableCue, opponent.id)} departingSlots={flightSlots(tableCue, opponent.id, 'from')} feedback={stackFeedback} reveal={revealVisible} onCard={(card) => actionCard(card, opponent)} active={!transferPending && game.activePlayerId === opponent.id} autoCenter={game.activePlayerId === opponent.id && !tableCue} focusable={denseTargetMode && !opponent.forfeited && opponent.cards.length > 0} focused={focusedOpponent?.id === opponent.id} onFocusPlayer={() => { vibrate(8); setFocusedOpponentId(opponent.id); }} />)}
       </section>
 
       <AnimatePresence>{focusedOpponent && power && <DenseTargetPanel key={focusedOpponent.id} player={focusedOpponent} power={power.kind} pendingCardId={pendingCardId} pending={localActionPending} onCard={selectFocusedCard} onBack={() => setFocusedOpponentId(undefined)} />}</AnimatePresence>
 
-      <section className="table-center">
+      <section className="table-center" data-has-draw={game.drawnCard ? true : undefined}>
         {game.paused && <PauseBanner game={game} />}
         <div className="pile-zone">
           <div className={`pile ${receivingDiscard ? 'receiving-flight' : ''}`} data-table-zone="discard"><div className="discard-stack">{receivingDiscard && tableCue?.coveredDiscard && <span className="covered-discard" aria-hidden="true"><Card card={tableCue.coveredDiscard} /></span>}<span className="current-discard"><Card card={game.discard} faceDown={!game.discard} /></span></div><span>{game.discard ? 'DISCARD' : 'EMPTY'}</span></div>
           <div className={`pile deck-pile ${isTurn && game.turnStage === 'awaiting_draw' ? 'actionable' : ''}`}><button data-table-zone="deck" className={`deck-card ${isTurn && game.turnStage === 'awaiting_draw' ? 'draw-ready' : ''} ${pendingGroups.includes('DRAW') ? 'is-pending' : ''}`} aria-label={`${isTurn && game.turnStage === 'awaiting_draw' ? 'Draw card' : 'Deck'}; ${game.deckCount} cards remain`} aria-busy={pendingGroups.includes('DRAW')} disabled={!isTurn || game.turnStage !== 'awaiting_draw' || Boolean(game.transfer) || localActionPending} onClick={() => { vibrate(10); void performAction({ type: 'DRAW' }); }} title={`Draw from deck; ${game.deckCount} cards remain`}><CardBackMark />{pendingGroups.includes('DRAW') && <span className="deck-pending" aria-hidden="true" />}<small>{game.deckCount}</small></button><span>{pendingGroups.includes('DRAW') ? 'DRAWING' : isTurn && game.turnStage === 'awaiting_draw' ? 'DRAW' : 'DECK'}</span></div>
         </div>
         <span className="drawn-flight-anchor" data-table-zone="drawn" aria-hidden="true" />
-        <AnimatePresence mode="wait" initial={false}>
-          {game.drawnCard ? <motion.div key="drawn" data-table-zone="drawn-card" className={`drawn-panel ${tableCue?.kind === 'draw' ? 'receiving-draw' : ''} ${pendingDecision ? 'is-resolving' : ''}`} initial={reduceMotion ? false : { opacity: 0, scale: .98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: .98 }} transition={{ duration: reduceMotion ? 0 : .16, ease: [0.22, 1, 0.36, 1] }}><span>YOUR DRAW</span><Card card={game.drawnCard} /><div className="drawn-actions"><DrawValue card={game.drawnCard} /><button className={`primary discard-drawn ${pendingDecision === 'discard' ? 'is-pending' : ''}`} aria-label={pendingDecision === 'discard' ? 'Discarding card' : 'Discard'} aria-busy={pendingDecision === 'discard'} disabled={localActionPending} onClick={() => { vibrate(12); void performAction({ type: 'DISCARD_DRAWN' }); }}>{pendingDecision === 'discard' ? <span className="button-spinner" /> : <GameGlyph kind="discard" />}{pendingDecision === 'discard' ? 'Discarding…' : 'Discard card'}</button>{self.cards.length > 0 && <small className={`swap-slot-cue ${pendingDecision === 'swap' ? 'is-pending' : ''}`}>{pendingDecision === 'swap' ? <span className="button-spinner" /> : <GameGlyph kind="swap" />}{pendingDecision === 'swap' ? 'Replacing…' : 'Or tap a card to swap'}</small>}</div></motion.div> : stackReady ? <motion.div key="stack-open" className="stack-hint" role="status" initial={reduceMotion ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: reduceMotion ? 0 : .08 }}><GameGlyph kind="stack" /><strong>STACK OPEN</strong><span>Match the discard—first correct tap wins</span></motion.div> : stackLocked ? <motion.div key="stack-locked" className="stack-hint limit" role="status" initial={reduceMotion ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: reduceMotion ? 0 : .08 }}><GameGlyph kind="stack" /><strong>STACK MISSED</strong><span>Try again on the next discard</span></motion.div> : null}
+        <AnimatePresence initial={false}>
+          {game.drawnCard ? <motion.div key="drawn" data-table-zone="drawn-card" className={`drawn-panel ${tableCue?.kind === 'draw' ? 'receiving-draw' : ''} ${pendingDecision ? 'is-resolving' : ''}`} initial={false} exit={{ opacity: 0, transition: { duration: 0 } }}><span>YOUR DRAW</span><Card card={game.drawnCard} /><div className="drawn-actions"><DrawValue card={game.drawnCard} /><button className={`primary discard-drawn ${pendingDecision === 'discard' ? 'is-pending' : ''}`} aria-label={pendingDecision === 'discard' ? 'Discarding card' : 'Discard'} aria-busy={pendingDecision === 'discard'} disabled={localActionPending} onClick={() => { vibrate(12); void performAction({ type: 'DISCARD_DRAWN' }); }}>{pendingDecision === 'discard' ? <span className="button-spinner" /> : <GameGlyph kind="discard" />}{pendingDecision === 'discard' ? 'Discarding…' : 'Discard card'}</button>{self.cards.length > 0 && <small className={`swap-slot-cue ${pendingDecision === 'swap' ? 'is-pending' : ''}`}>{pendingDecision === 'swap' ? <span className="button-spinner" /> : <GameGlyph kind="swap" />}{pendingDecision === 'swap' ? 'Replacing…' : 'Or tap a card to swap'}</small>}</div></motion.div> : stackReady ? <motion.div key="stack-open" className="stack-hint" role="status" initial={reduceMotion ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: reduceMotion ? 0 : .08 }}><GameGlyph kind="stack" /><strong>STACK OPEN</strong><span>Match the discard—first correct tap wins</span></motion.div> : stackLocked ? <motion.div key="stack-locked" className="stack-hint limit" role="status" initial={reduceMotion ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: reduceMotion ? 0 : .08 }}><GameGlyph kind="stack" /><strong>STACK MISSED</strong><span>Try again on the next discard</span></motion.div> : null}
         </AnimatePresence>
       </section>
 
@@ -706,7 +706,7 @@ function InitialPeek({ room, game, self, send, sendRoom }: { room: RoomView; gam
       <motion.div className="peek-copy" initial={reduceMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : .28 }}><img className="peek-mascot" alt="" src="/nova-peek.webp" width="126" height="94" /><h1>Remember these two</h1><p id="peek-instructions">Hold to see your bottom cards. Release to hide them.</p></motion.div>
       <div className="peek-hand">{self.cards.map((card, index) => <motion.div className="hand-slot" data-peekable={card.slot >= 2 || undefined} key={card.id} style={{ gridColumn: card.slot % 2 + 1, gridRow: Math.floor(card.slot / 2) + 1 }} initial={reduceMotion ? false : { opacity: 0, y: -54, x: (index % 2 ? 1 : -1) * 12, rotate: (index % 2 ? 1 : -1) * 5 }} animate={{ opacity: 1, y: 0, x: 0, rotate: 0 }} transition={{ delay: reduceMotion ? 0 : .08 + index * .075, duration: reduceMotion ? 0 : .36, ease: [0.22, 1, 0.36, 1] }}><Card card={card} faceDown={Boolean(game.paused) || !holding || card.slot < 2} positioned slot={card.slot} /></motion.div>)}</div>
       {game.paused ? <PauseBanner game={game} inline /> : self.initialPeekComplete ? <motion.div className="waiting-ready" initial={{ opacity: 0 }} animate={{ opacity: 1 }}><span className="spinner" />Waiting for everyone…</motion.div> : <motion.button className="hold-button" aria-describedby="peek-instructions" onPointerDown={begin} onPointerUp={end} onPointerCancel={end} onPointerLeave={end} onKeyDown={(event) => { if (event.key !== ' ' && event.key !== 'Enter') return; event.preventDefault(); if (!event.repeat) begin(); }} onKeyUp={(event) => { if (event.key !== ' ' && event.key !== 'Enter') return; event.preventDefault(); end(); }} onBlur={end} animate={{ scale: holding ? .97 : 1, y: holding ? 2 : 0 }} transition={{ duration: reduceMotion ? 0 : .12 }}><GameGlyph kind="peek" />{holding ? 'Memorize bottom two' : 'Hold to peek'}</motion.button>}
-      <motion.div className="peek-meta" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: reduceMotion ? 0 : .42 }}><span className="ready-progress">{peekPlayers.filter((player) => player.initialPeekComplete).length}/{peekPlayers.length} ready</span><Countdown deadline={game.deadlineAt} pausedMs={game.paused?.remainingMs} /></motion.div>
+      <motion.div className="peek-meta" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: reduceMotion ? 0 : .42 }}><span className="ready-progress">{peekPlayers.filter((player) => player.initialPeekComplete).length}/{peekPlayers.length} ready</span><Countdown key={game.paused ? "paused" : game.deadlineAt} deadline={game.deadlineAt} pausedMs={game.paused?.remainingMs} /></motion.div>
       {game.paused && <PauseRecoveryControl room={room} game={game} sendRoom={sendRoom} />}
     </main>
   );
@@ -812,7 +812,7 @@ type StackFeedbackState = { cardId: string; kind: StackFeedback; actorName?: str
 type HandLocation = { zone: 'hand'; playerId: string; playerName: string; slot: number };
 type DecisionLocation = { zone: 'decision'; playerId: string; playerName: string };
 type TableLocation = HandLocation | DecisionLocation | { zone: 'discard' } | { zone: 'deck' } | { zone: 'drawn' };
-type TableMovement = { cardId: string; from: TableLocation; to: TableLocation; face?: CardView; faceDirection?: 'reveal' | 'conceal' };
+type TableMovement = { cardId: string; from: TableLocation; to: TableLocation; face?: CardView; faceDirection?: 'reveal' | 'conceal' | 'shown' };
 type TableCue = { id: number; kind: 'draw' | 'exchange' | 'replace' | 'transfer' | 'discard' | 'stack' | 'penalty'; title: string; powerLabel?: string; actorPlayerId?: string; movements: TableMovement[]; coveredDiscard?: CardView };
 type TableSnapshot = { locations: Map<string, TableLocation>; discardId?: string; discard?: CardView; drawn?: CardView; deckCount: number; turnStage?: GameView['turnStage']; activePlayerId?: string; activePlayerName?: string; powerKind?: PowerKind; stackOpen: boolean };
 
@@ -859,11 +859,11 @@ function spokenLocation(location: TableLocation) {
   return location.zone === 'hand' ? `${location.playerName}, ${slotName(location.slot)}` : locationLabel(location);
 }
 
-type FlightGeometry = { cardId: string; from: DOMRect; to: DOMRect; fromLabel: string; toLabel: string; face?: CardView; faceDirection?: 'reveal' | 'conceal' };
+type FlightGeometry = { cardId: string; from: DOMRect; to: DOMRect; fromLabel: string; toLabel: string; face?: CardView; faceDirection?: 'reveal' | 'conceal' | 'shown' };
 
 const FLIGHT_DURATIONS: Record<TableCue['kind'], number> = {
-  draw: .34,
-  discard: .38,
+  draw: .28,
+  discard: .32,
   stack: .38,
   penalty: .44,
   transfer: .5,
@@ -1094,6 +1094,18 @@ function PlayerHand({ player, compact = false, recipient = false, recentActor = 
   </div>;
 }
 
+// Hidden cards share the same cheap surface across room updates. Only changes
+// to a visible rank or suit need to rebuild card artwork. Conceal synchronously
+// so a released peek never leaves a private face in an exiting element.
+const CardSurface = memo(function CardSurface({ rank, suit, mirrored }: Pick<CardView, 'rank' | 'suit'> & { mirrored: boolean }) {
+  if (!rank || !suit) return <span className="card-surface card-reverse"><CardBackMark /></span>;
+  return <span className="card-surface card-front">
+    <span className="corner" data-rank={rank}><b>{rank}</b><SuitMark suit={suit} /></span>
+    <SuitMark suit={suit} className="center-suit" />
+    {mirrored && <span className="corner mirrored" data-rank={rank} aria-hidden="true"><b>{rank}</b><SuitMark suit={suit} /></span>}
+  </span>;
+});
+
 export function Card({ card, faceDown = false, interactive = false, mini = false, positioned = false, targetOption = false, targetCue, selectionKind, selectionOrder, pending = false, feedback, slot, label, reference = false, onClick }: { card?: CardView; faceDown?: boolean; interactive?: boolean; mini?: boolean; positioned?: boolean; targetOption?: boolean; targetCue?: CardTargetCue; selectionKind?: 'peek' | 'swap'; selectionOrder?: number; pending?: boolean; feedback?: StackFeedback; slot?: number; label?: string; reference?: boolean; onClick?: () => void }) {
   const hidden = faceDown || !card?.rank;
   const red = !hidden && (card?.suit === 'hearts' || card?.suit === 'diamonds');
@@ -1105,9 +1117,7 @@ export function Card({ card, faceDown = false, interactive = false, mini = false
       : interactive ? '; tap to attempt stack' : '';
   const description = !card ? 'Empty discard pile' : hidden ? `${actualSlot === undefined || actualSlot < 0 ? 'Hidden' : slotName(actualSlot)} card${actionDescription}` : `${card.rank} of ${card.suit}${actionDescription}`;
   return <button data-card-id={reference ? undefined : card?.id} data-slot={actualSlot} title={description} aria-label={description} aria-busy={pending} className={`playing-card ${hidden ? 'face-down' : ''} ${red ? 'red' : ''} ${interactive ? 'interactive' : ''} ${targetOption ? 'target-option' : ''} ${mini ? 'mini' : ''} ${positioned ? 'positioned' : ''} ${selectionOrder ? 'selected' : ''} ${pending ? 'action-pending' : ''} ${feedback ? `stack-${feedback}` : ''} ${!card ? 'empty' : ''}`} disabled={!interactive || pending} onClick={onClick}>
-    <AnimatePresence initial={false} mode="popLayout">
-      {hidden ? <motion.span key="back" className="card-surface card-reverse" initial={{ opacity: 0, rotateY: -88 }} animate={{ opacity: 1, rotateY: 0 }} exit={{ opacity: 0, rotateY: 88 }} transition={{ duration: .22, ease: [0.22, 1, 0.36, 1] }}><CardBackMark /></motion.span> : <motion.span key="front" className="card-surface card-front" initial={{ opacity: 0, rotateY: 88 }} animate={{ opacity: 1, rotateY: 0 }} exit={{ opacity: 0, transition: { duration: 0 } }} transition={{ duration: .22, ease: [0.22, 1, 0.36, 1] }}><span className="corner" data-rank={card!.rank}><b>{card!.rank}</b><SuitMark suit={card!.suit!} /></span><SuitMark suit={card!.suit!} className="center-suit" />{!positioned && !mini && <span className="corner mirrored" data-rank={card!.rank} aria-hidden="true"><b>{card!.rank}</b><SuitMark suit={card!.suit!} /></span>}</motion.span>}
-    </AnimatePresence>
+    <CardSurface rank={hidden ? undefined : card?.rank} suit={hidden ? undefined : card?.suit} mirrored={!positioned && !mini} />
     {positioned && actualSlot !== undefined && <span className="slot-tag">{slotTag(actualSlot)}</span>}
     {targetOption && targetCue && targetCue !== 'swap' && !selectionOrder && <span className={`target-cue ${targetCue}`} aria-hidden="true">{targetCue === 'step-1' ? '1' : targetCue === 'step-2' ? '2' : <GameGlyph kind={targetCue === 'give' ? 'gift' : 'peek'} />}</span>}
     {selectionOrder && <motion.span className="selection-order" aria-hidden="true" initial={{ scale: .5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>{selectionOrder}<small>{selectionKind === 'peek' ? 'PEEK' : selectionOrder === 1 ? 'FROM' : 'TO'}</small></motion.span>}
@@ -1148,9 +1158,16 @@ function TurnBanner({ game, self, pendingDecision }: { game: GameView; self: Pla
 }
 
 function Countdown({ deadline, pausedMs }: { deadline?: number; pausedMs?: number }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { if (!deadline) return; const timer = window.setInterval(() => setNow(Date.now()), 250); return () => clearInterval(timer); }, [deadline]);
-  const seconds = Math.max(0, Math.ceil(((deadline ?? now) - now) / 1000));
+  const [now, refresh] = useState(Date.now);
+  const ms = Math.max(0, (deadline ?? 0) - now);
+  const seconds = Math.ceil(ms / 1000);
+  useEffect(() => {
+    if (!deadline || pausedMs !== undefined || !seconds) return;
+    // Wake at the next displayed second, including after a suspended tab.
+    const delay = Math.max(1, deadline - Date.now() - (seconds - 1) * 1000);
+    const timer = window.setTimeout(() => refresh(Date.now()), delay);
+    return () => window.clearTimeout(timer);
+  }, [deadline, pausedMs, seconds, now]);
   const remaining = pausedMs !== undefined ? Math.max(0, Math.ceil(pausedMs / 1000)) : seconds;
   const timerStyle = { '--time-progress': `${Math.min(360, Math.max(0, remaining / 45 * 360))}deg` } as CSSProperties;
   if (pausedMs !== undefined) return <span className="countdown paused" style={timerStyle} role="timer" aria-live="off" title={`Paused with ${remaining} seconds remaining`} aria-label={`Timer paused with ${remaining} seconds remaining`}><i /><i /></span>;

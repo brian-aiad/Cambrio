@@ -138,3 +138,69 @@ it('keeps the first subscription until its replacement is ready and cancels both
     history.replaceState(null, '', '/');
   }
 });
+
+it('applies an authorized streamed view immediately without a second HTTP request or rollback', async () => {
+  vi.stubEnv('VITE_HTTP_TRANSPORT', 'true');
+  vi.useFakeTimers();
+  const membership = { roomCode: 'PLAY2458', playerId: 'test-1', waiting: false };
+  history.replaceState(null, '', '/room/PLAY2458');
+  sessionStorage.setItem('cambrio:http-membership', JSON.stringify(membership));
+  const view = { code: membership.roomCode, selfPlayerId: membership.playerId, phase: 'game', revision: 4 };
+  const sync = vi.fn(() => Response.json({ membership, state: view }));
+  let stream!: ReadableStreamDefaultController<Uint8Array>;
+  vi.stubGlobal('fetch', async (url: string) => url.endsWith('/api/signal')
+    ? new Response(new ReadableStream<Uint8Array>({ start(c) { stream = c; } }), { headers: { 'x-cambrio-stream': 'views-v1' } })
+    : sync());
+  const transport = createClientTransport(location.origin, { visitorId: 'test-visitor', anonymous: true });
+  const revisions: number[] = [];
+  transport.on('room:state', room => revisions.push(room.revision));
+  try {
+    await vi.advanceTimersByTimeAsync(1);
+    const push = (state: typeof view) => stream.enqueue(new TextEncoder().encode(`data: view,cambrio:signal:PLAY2458,${JSON.stringify({ ...state, marker: state.revision })}\n\n`));
+    push({ ...view, revision: 7, selfPlayerId: 'different-seat' });
+    push({ ...view, revision: 8, code: 'OTHER234' });
+    push({ ...view, revision: 6 });
+    push({ ...view, revision: 5 });
+    await vi.advanceTimersByTimeAsync(180);
+    expect(sync).toHaveBeenCalledOnce();
+    expect(revisions).toEqual([4, 6]);
+    await vi.advanceTimersByTimeAsync(1400);
+    expect(sync).toHaveBeenCalledTimes(2);
+    expect(revisions).toEqual([4, 6]);
+  } finally {
+    transport.disconnect();
+    stream.close();
+    sessionStorage.removeItem('cambrio:http-membership');
+    history.replaceState(null, '', '/');
+  }
+});
+
+it.each(['acting', 'watching', 'paused'])('aligns the next sync with an expiring turn only when acting (%s)', async role => {
+  vi.stubEnv('VITE_HTTP_TRANSPORT', 'true');
+  vi.useFakeTimers();
+  const membership = { roomCode: 'PLAY2458', playerId: 'test-1', waiting: false };
+  history.replaceState(null, '', '/room/PLAY2458');
+  sessionStorage.setItem('cambrio:http-membership', JSON.stringify(membership));
+  const game = {
+    activePlayerId: role === 'watching' ? 'test-2' : membership.playerId,
+    deadlineAt: Date.now() + 200,
+    paused: role === 'paused' ? { remainingMs: 200 } : undefined,
+  };
+  const state = { code: membership.roomCode, selfPlayerId: membership.playerId, phase: 'game', revision: 4, game };
+  const sync = vi.fn(() => Response.json({ membership, state }));
+  vi.stubGlobal('fetch', async (url: string) => url.endsWith('/api/signal')
+    ? new Response('data: subscribe,cambrio:signal:PLAY2458,1\n\n')
+    : sync());
+  const transport = createClientTransport(location.origin, { visitorId: 'test-visitor', anonymous: true });
+  try {
+    await vi.advanceTimersByTimeAsync(199);
+    expect(sync).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(300);
+    // Even a stale server clock cannot cause a rapid retry loop.
+    expect(sync).toHaveBeenCalledTimes(role === 'acting' ? 2 : 1);
+  } finally {
+    transport.disconnect();
+    sessionStorage.removeItem('cambrio:http-membership');
+    history.replaceState(null, '', '/');
+  }
+});
