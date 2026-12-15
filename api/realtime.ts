@@ -68,36 +68,37 @@ export default {
 
 async function synchronize(identity: ServerIdentity, membership?: Membership, presence = false): Promise<RealtimeResponse> {
   if (!membership) return { connected: true };
-  const manager = new RoomManager(createPersistence());
-  const room = await manager.get(membership.roomCode);
-  if (!room || !ownsSeat(room, membership, identity)) return { connected: true, left: membershipLoss(room, membership) };
-  if (presence || nextDeadline(room) <= Date.now()) {
-    const synchronized = await withRoomLock(membership.roomCode, async () => {
-      const lockedManager = new RoomManager(createPersistence());
-      let lockedRoom = await lockedManager.get(membership.roomCode);
-      if (!lockedRoom || !ownsSeat(lockedRoom, membership, identity)) {
-        return { response: { connected: true, left: membershipLoss(lockedRoom, membership) } satisfies RealtimeResponse };
-      }
-      if (presence) {
-        const now = Date.now();
-        await lockedManager.heartbeat(membership.roomCode, membership.playerId, now, PRESENCE_STALE_MS);
-        lockedRoom = (await lockedManager.get(membership.roomCode))!;
-      }
-      const changed = await lockedManager.tick(Date.now());
-      const current = await lockedManager.get(membership.roomCode);
-      return {
-        response: current && ownsSeat(current, membership, identity)
-          ? { connected: true, membership, state: lockedManager.view(current, membership.playerId) } satisfies RealtimeResponse
-          : { connected: true, left: membershipLoss(current, membership) } satisfies RealtimeResponse,
-        signal: current && changed.includes(membership.roomCode)
-          ? { code: membership.roomCode, revision: current.checkpointVersion }
-          : undefined,
-      };
-    });
-    if (synchronized.signal) await broadcastRoomChange(synchronized.signal.code, synchronized.signal.revision);
-    return synchronized.response;
+  // A presence refresh always needs the lock. Validate its seat against the
+  // locked snapshot directly, avoiding a redundant read before joining the queue.
+  if (!presence) {
+    const manager = new RoomManager(createPersistence());
+    const room = await manager.get(membership.roomCode);
+    if (!room || !ownsSeat(room, membership, identity)) return { connected: true, left: membershipLoss(room, membership) };
+    if (nextDeadline(room) > Date.now()) return { connected: true, membership, state: manager.view(room, membership.playerId) };
   }
-  return { connected: true, membership, state: manager.view(room, membership.playerId) };
+  const synchronized = await withRoomLock(membership.roomCode, async () => {
+    const lockedManager = new RoomManager(createPersistence());
+    const lockedRoom = await lockedManager.get(membership.roomCode);
+    if (!lockedRoom || !ownsSeat(lockedRoom, membership, identity)) {
+      return { response: { connected: true, left: membershipLoss(lockedRoom, membership) } satisfies RealtimeResponse };
+    }
+    if (presence) {
+      const now = Date.now();
+      await lockedManager.heartbeat(membership.roomCode, membership.playerId, now, PRESENCE_STALE_MS);
+    }
+    const changed = await lockedManager.tick(Date.now());
+    const current = await lockedManager.get(membership.roomCode);
+    return {
+      response: current && ownsSeat(current, membership, identity)
+        ? { connected: true, membership, state: lockedManager.view(current, membership.playerId) } satisfies RealtimeResponse
+        : { connected: true, left: membershipLoss(current, membership) } satisfies RealtimeResponse,
+      signal: current && changed.includes(membership.roomCode)
+        ? { code: membership.roomCode, revision: current.checkpointVersion }
+        : undefined,
+    };
+  });
+  if (synchronized.signal) await broadcastRoomChange(synchronized.signal.code, synchronized.signal.revision);
+  return synchronized.response;
 }
 
 async function performAction(identity: ServerIdentity, body: Extract<RealtimeRequest, { operation: 'action' }>): Promise<RealtimeResponse> {
@@ -128,7 +129,10 @@ async function performAction(identity: ServerIdentity, body: Extract<RealtimeReq
         signal: code && room ? { code, revision: room.checkpointVersion, actorPlayerId: body.membership?.playerId } : undefined,
       };
     }
-    await manager.heartbeat(membership.roomCode, membership.playerId, Date.now(), PRESENCE_STALE_MS);
+    // Existing seats were refreshed under this same lock before the move.
+    if (body.membership?.playerId !== membership.playerId || body.membership.roomCode !== membership.roomCode) {
+      await manager.heartbeat(membership.roomCode, membership.playerId, Date.now(), PRESENCE_STALE_MS);
+    }
     const room = await manager.get(membership.roomCode);
     return {
       response: {
@@ -188,8 +192,10 @@ async function enforceActionRate(userId: string): Promise<void> {
   if (!redis) return;
   const bucket = Math.floor(Date.now() / 10_000);
   const key = `cambrio:rate:${userId}:${bucket}`;
-  const count = await redis.incr(key);
-  if (count === 1) await redis.expire(key, 12);
+  const count = await redis.eval<[], number>(
+    'local n = redis.call("incr", KEYS[1]); if n == 1 then redis.call("expire", KEYS[1], 12) end; return n',
+    [key], [],
+  );
   if (count > 60) throw new GameRuleError('RATE_LIMIT', 'Too many actions. Pause for a moment.');
 }
 

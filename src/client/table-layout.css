@@ -30,7 +30,7 @@
   .table-center { container-type:size; }
   .table-center:has(.drawn-panel) .drawn-panel { top:50%; bottom:auto; translate:-50% -50%; }
   .table-center:has(.drawn-panel) .drawn-flight-anchor { top:50%; bottom:auto; left:calc(50% - 98px); translate:0 -50%; }
-  .table-center:has(.drawn-panel:not(.receiving-draw)) .pile-zone { opacity:0; pointer-events:none; }
+  .table-center:has(.drawn-panel) .pile-zone { opacity:0; pointer-events:none; }
   @container (min-height:260px) {
     .game-page .table-center:has(.drawn-panel) .pile-zone { opacity:1; translate:0 -56px; }
     .game-page .table-center:has(.drawn-panel) .drawn-panel { top:calc(50% + 70px); }
@@ -53,4 +53,135 @@
   .lobby .briefing-title { display:none; }
   .lobby .lobby-rules { min-height:0; padding:5px; }
   .lobby .briefing-flow small { font-size:10px; }
+}
+
+/* The outer stack must shrink with its contents, including the empty slot. */
+.discard-stack { width:76px; }
+.discard-stack .playing-card { width:100%; height:100%; }
+.playing-card .corner.mirrored { inset:auto 9% 7% auto; rotate:180deg; }
+.playing-card .corner.mirrored[data-rank="10"] { right:6%; left:auto; }
+.drawn-panel .playing-card { --card-w:60px; }
+.game-page .seat-identity small { font-size:8px; letter-spacing:.04em; }
+.game-page .seat-identity b { font-size:12px; }
+.game-page .turn-next { font-size:9px; }
+.game-page .decision-owner {
+  left:clamp(calc(46px - var(--owner-x) + 50%),50%,calc(100vw - var(--owner-x) - 46px + 50%));
+  max-width:88px; min-width:0; width:max-content; gap:3px;
+}
+.game-page .decision-owner strong { font-size:10px; overflow:hidden; text-overflow:ellipsis; }
+.game-page .decision-owner small { font-size:7px; }
+.game-page .seat-name .recipient-label { font-size:7px; }
+@media (min-width:761px) and (min-height:501px) {
+  .opponent-rail:has(.player-hand:nth-child(4)) {
+    display:grid; grid-template-columns:repeat(var(--opponent-count),minmax(0,1fr));
+    gap:8px; overflow:visible; padding-inline:0; align-content:start;
+  }
+  .opponent-rail:has(.player-hand:nth-child(4)) .player-hand {
+    min-width:0; --card-gap:3px;
+    --card-w:min(52px,calc((94vw / var(--opponent-count) - 20px) / 2));
+  }
+  .opponent-rail:has(.player-hand:nth-child(4)) .player-hand:has(.hand-slot:nth-child(5)) {
+    --card-w:min(52px,calc((94vw / var(--opponent-count) - 22px) / 3));
+  }
+  .game-page .opponent-rail .slot-tag { right:1px; bottom:1px; min-width:15px; height:12px; font-size:7px; }
+}
+@media (max-width:760px) and (min-height:501px) {
+  .discard-stack { width:65px; }
+  .pile .playing-card { --card-w:65px; }
+  .game-page .player-hand.compact .slot-tag { min-width:13px; height:11px; font-size:6.5px; }
+  .game-page .active-turn .seat-name::after { display:none; }
+  .game-page .active-turn .seat-name { gap:4px; }
+  .game-page .transfer-recipient .seat-name { gap:2px; flex-direction:column; }
+  .game-page .transfer-recipient .seat-identity small { display:none; }
+  .game-page .seat-name .recipient-label { padding:0 2px; }
+  .game-page .decision-owner { top:calc(100% + 2px); }
+  .game-page .decision-owner small { display:none; }
+  .game-page .decision-owner strong { max-width:46px; }
+  .game-page .opponent-decision-stage,.game-page .decision-card-anchor { width:36px; }
+  .game-page .table-center .pile-zone { transition:opacity .12s ease-out,translate .2s cubic-bezier(.22,1,.36,1); }
+  .game-page:has(.transfer-prompt,.selecting-prompt:not(.dense-selecting),.power-prompt) .deck-pile { visibility:hidden; }
+  .game-page:has(.transfer-prompt,.selecting-prompt:not(.dense-selecting),.power-prompt) .pile-zone { justify-self:start; margin-left:6%; }
+  .game-page .interaction-prompt:not(.dense-selecting) {
+    grid-row:3 / 4; grid-column:1 / 2; left:auto; right:3%; top:50%; bottom:auto; translate:0 -50%;
+    width:min(360px,64vw); max-width:none; min-height:0; padding:6px;
+  }
+  .game-page .interaction-prompt .prompt-copy strong { font-size:12px; }
+  .game-page .interaction-prompt .prompt-copy > span { font-size:10px; }
+  .game-page .interaction-prompt:not(.dense-selecting) .ability-chip { display:none; }
+  .game-page .transfer-prompt .prompt-copy { text-align:center; }
+  .game-page .interaction-prompt:not(.dense-selecting) .text-button { min-height:42px; min-width:42px; }
+  .game-page .interaction-prompt .action-sequence { min-width:0; }
+}
+@media (max-width:760px) and (max-height:680px) and (min-height:501px) {
+  .discard-stack { width:57px; }
+  .game-page .seat-identity b { font-size:11px; }
+  .game-page .seat-identity small { font-size:7px; }
+  .game-page .decision-owner { padding:2px 4px; }
+}
+@media (max-width:500px) and (max-height:680px) {
+  .discard-stack { width:49px; }
+  .pile .playing-card { --card-w:49px; }
+  .game-page .player-hand.compact .slot-tag { height:10px; min-width:12px; font-size:6px; }
+}
+@media (max-height:500px) and (min-width:540px) {
+  .discard-stack { width:clamp(48px,15dvh,57px); }
+  .pile .playing-card { --card-w:54px; }
+  .game-page .decision-owner { top:calc(100% + 2px); }
+  .game-page .decision-owner small { display:none; }
+  .game-page .opponent-decision-stage,.game-page .decision-card-anchor { width:36px; }
+}
+
+/* Transient move history lives in the header so it never covers a target. */
+.game-topbar .table-action-cue {
+  position:absolute; left:clamp(162px,28vw,calc(50% - 120px)); top:calc(50% + env(safe-area-inset-top)/2);
+  bottom:auto; translate:0 -50%; min-width:0; max-width:37vw; padding:0; gap:8px;
+  background:none; border:none; box-shadow:none; justify-content:start;
+}
+.game-topbar .table-action-cue strong,.game-topbar .table-action-cue small > span {
+  overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:11px; flex:0 1 auto;
+}
+.game-topbar .table-action-cue strong { letter-spacing:.03em; }
+@media (max-width:760px) {
+  .game-topbar:has(.table-action-cue) .brand-word { visibility:hidden; }
+  .game-topbar .table-action-cue { left:54px; max-width:calc(100% - 192px); gap:4px; }
+  .game-topbar .table-action-cue > span:first-child { display:none; }
+  .game-topbar .table-action-cue strong,.game-topbar .table-action-cue small > span { font-size:10px; }
+}
+@media (min-width:761px) and (min-height:501px) {
+  .game-page .interaction-prompt {
+    grid-row:3 / 4; grid-column:1 / 2; top:50%; bottom:auto; left:auto;
+    right:1%; translate:0 -50%; width:min(340px,33vw);
+  }
+  .interaction-prompt.is-choosing .ability-chip { display:none; }
+  .game-page .interaction-prompt strong { font-size:12px; }
+  .game-page .interaction-prompt .ability-chip { font-size:9px; }
+  .game-page .interaction-prompt button { min-height:42px; font-size:12px; }
+  .game-page .interaction-prompt .action-sequence { min-width:0; }
+}
+@media (min-width:761px) and (max-width:900px) and (min-height:501px) {
+  .game-page .drawn-panel { right:0; }
+  .game-page .drawn-flight-anchor { right:178px; }
+  .game-page .interaction-prompt .ability-chip { display:none; }
+}
+@media (max-height:680px) {
+  .power-choice .choice-hint { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+}
+@media (max-height:500px) and (min-width:540px) {
+  .game-actions { left:clamp(50px,11vw,110px); top:5px; right:auto; bottom:auto; }
+  .game-actions .cambio-button { width:96px; min-height:40px; padding:4px; font-size:9px; }
+  .game-page .interaction-prompt { grid-column:1 / 2; grid-row:3 / 4; top:50%; translate:0 -50%; bottom:auto; right:0; }
+  .game-page .interaction-prompt:not(.is-choosing) strong { font-size:10px; }
+  .game-page .interaction-prompt .ability-chip { display:none; }
+  .game-page .power-choice button { font-size:9px; min-height:33px; }
+  .game-page .power-choice .power-stack-note { display:flex; }
+  .game-page .power-choice strong { font-size:9px; }
+}
+@media (max-height:500px) and (min-width:540px) and (max-width:620px) {
+  .game-page .opponent-rail:has(.player-hand:nth-child(5)) .player-hand.compact { --card-w:25px; }
+  .game-page .opponent-rail:has(.player-hand:nth-child(5)) .player-hand.compact:has(.hand-slot:nth-child(5)) { --card-w:clamp(16px,3vw,18px); }
+  .game-page:has(.drawn-panel,.interaction-prompt) .pile-zone { translate:-42px -4px; }
+  .game-actions { left:48px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .game-page .table-center .pile-zone { transition:none; }
 }

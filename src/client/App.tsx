@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import { cardPath } from './card-path.js';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Check, CircleHelp, Copy, UserRound, Volume2, VolumeX, Waves, X } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -611,7 +613,7 @@ export function GameTable({ room, send, sendRoom, practice = false }: { practice
   const decisionDeparting = Boolean(tableCue?.movements.some((movement) => movement.from.zone === 'decision' && movement.from.playerId === decisionPlayerId));
 
   return (
-    <motion.main className={`game-page ${game.players.length <= 4 ? 'table-roomy' : game.players.length <= 6 ? 'table-compact' : 'table-dense'} ${stackAvailable ? 'stack-mode' : ''} ${selectingPower ? 'target-mode' : ''} ${targetsOpponents ? 'target-opponents' : ''} ${denseTargetMode ? 'dense-target-mode' : ''} ${focusedOpponent ? 'has-focused-target' : ''} ${transferring ? 'transfer-mode' : ''} ${revealVisible ? 'reveal-focus-mode' : ''} ${paused ? 'is-paused' : ''} ${tableCue ? 'motion-locked' : ''}`} style={{ '--table-flight-duration': tableCue ? `${flightDuration(tableCue.kind)}s` : undefined } as CSSProperties} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+    <motion.main className={`game-page ${game.players.length <= 4 ? 'table-roomy' : game.players.length <= 6 ? 'table-compact' : 'table-dense'} ${stackAvailable ? 'stack-mode' : ''} ${selectingPower ? 'target-mode' : ''} ${targetsOpponents ? 'target-opponents' : ''} ${denseTargetMode ? 'dense-target-mode' : ''} ${focusedOpponent ? 'has-focused-target' : ''} ${transferring ? 'transfer-mode' : ''} ${revealVisible ? 'reveal-focus-mode' : ''} ${paused ? 'is-paused' : ''} ${tableCue ? 'motion-locked' : ''}`} style={{ '--table-flight-duration': tableCue ? `${flightDuration(tableCue.kind)}s` : undefined } as CSSProperties} initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }}>
       <div className="game-status"><span className="room-pill" data-short={room.code.slice(-4)} title={`Room ${room.code}`} aria-label={`Room ${room.code}`}>{room.code}</span><TurnBanner game={game} self={self} pendingDecision={pendingDecision} /><Countdown deadline={game.deadlineAt} pausedMs={game.paused?.remainingMs} /></div>
       <section className="opponent-rail" aria-label="Other players" style={{ '--opponent-count': Math.max(1, opponents.length) } as CSSProperties}>
         {opponents.map((opponent) => <PlayerHand key={opponent.id} player={opponent} compact recipient={game.transfer?.toPlayerId === opponent.id} recentActor={tableCue?.actorPlayerId === opponent.id} canInteract={() => denseTargetMode ? stackAvailable : canInteract(opponent)} highlight={() => denseTargetMode ? false : isContextTarget(opponent)} targetCue={denseTargetMode ? undefined : targetCue(opponent)} selectionKind={selectionKind} selectedCards={power?.targets} pendingCardId={pendingCardId} arrivingSlots={flightSlots(tableCue, opponent.id)} feedback={stackFeedback} reveal={revealVisible} onCard={(card) => actionCard(card, opponent)} active={!transferPending && game.activePlayerId === opponent.id} autoCenter={game.activePlayerId === opponent.id && !tableCue} focusable={denseTargetMode && !opponent.forfeited && opponent.cards.length > 0} focused={focusedOpponent?.id === opponent.id} onFocusPlayer={() => { vibrate(8); setFocusedOpponentId(opponent.id); }} />)}
@@ -727,7 +729,7 @@ function InteractionOverlay({ game, self, revealVisible, pending, send, denseTar
   }).filter((label): label is string => Boolean(label));
   const privateContext = privateTargets.join(' · ');
   const stackNote = game.stackOpen && self.cards.length > 0 ? <small className="stack-still-open power-stack-note"><GameGlyph kind="stack" />Stack window remains open</small> : null;
-  return <div className={`interaction-prompt power-prompt ${choosing ? 'is-choosing' : ''} ${revealVisible ? 'is-revealing' : ''} ${pending ? 'is-pending' : ''}`} role="status"><span className="ability-chip"><GameGlyph kind={powerGlyph(power.kind)} />{blackKing ? 'BLACK KING' : powerName(power.kind)}</span>{!choosing ? <div className="power-resolution"><div className="reveal-status"><GameGlyph kind="peek" /><strong>{privateContext || `Memorize ${blackKing ? 'both cards' : 'this card'}`}</strong><small className="private-reveal-note">Only you can see {blackKing ? 'these faces' : 'this face'}</small><span className="reveal-progress" /></div>{stackNote}</div> : <div className="power-choice"><strong>{privateContext && <>{privateContext}<br /></>}Choose whether these two cards switch places.</strong><button className="primary" aria-busy={pending} disabled={power.targets.length < 2 || pending} onClick={() => void send({ type: 'POWER_COMPLETE', swap: true })}>{pending ? <span className="button-spinner" /> : <GameGlyph kind="swap" />}Swap cards</button><button disabled={pending} onClick={() => void send({ type: 'POWER_COMPLETE', swap: false })}>Keep positions</button>{stackNote}</div>}</div>;
+  return <div className={`interaction-prompt power-prompt ${choosing ? 'is-choosing' : ''} ${revealVisible ? 'is-revealing' : ''} ${pending ? 'is-pending' : ''}`} role="status"><span className="ability-chip"><GameGlyph kind={powerGlyph(power.kind)} />{blackKing ? 'BLACK KING' : powerName(power.kind)}</span>{!choosing ? <div className="power-resolution"><div className="reveal-status"><GameGlyph kind="peek" /><strong>{privateContext || `Memorize ${blackKing ? 'both cards' : 'this card'}`}</strong><small className="private-reveal-note">Only you can see {blackKing ? 'these faces' : 'this face'}</small><span className="reveal-progress" /></div>{stackNote}</div> : <div className="power-choice"><strong>{privateContext && <>{privateContext}<br /></>}<span className="choice-hint">Choose whether these two cards switch places.</span></strong><button className="primary" aria-busy={pending} disabled={power.targets.length < 2 || pending} onClick={() => void send({ type: 'POWER_COMPLETE', swap: true })}>{pending ? <span className="button-spinner" /> : <GameGlyph kind="swap" />}Swap cards</button><button disabled={pending} onClick={() => void send({ type: 'POWER_COMPLETE', swap: false })}>Keep positions</button>{stackNote}</div>}</div>;
 }
 
 function StackResult({ feedback, reduceMotion }: { feedback: StackFeedbackState & { kind: Exclude<StackFeedback, 'trying'> }; reduceMotion: boolean }) {
@@ -764,7 +766,7 @@ function Results({ room, game, sendRoom, practice }: { practice: boolean; room: 
   const returnToLobby = async () => { if (returning) return; setReturning(true); try { await sendRoom({ type: 'ROOM_REMATCH' }); } finally { setReturning(false); } };
   return <motion.main className="results-page" initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduceMotion ? 0 : .22 }}>
     <motion.header className="results-hero" initial={reduceMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : .32 }}>
-      <span className="winner-mark" aria-hidden="true"><CambrioGlyph decorative /></span><p className="eyebrow">{practice ? 'Practice complete' : 'Round complete'}</p><h1>{winnerNames} {winnerCount > 1 || (practice && selfRow?.result.winner) ? 'win' : 'wins'}!</h1><p>{selfRow?.result.winner ? 'You finished with the lowest total.' : selfRow?.place ? `You placed ${ordinal(selfRow.place)} with ${selfRow.result.score} points.` : 'Lowest score takes the table.'}</p>
+      <motion.img className="winner-mark" src="/round-crown.png" alt="" width="88" height="88" initial={reduceMotion ? false : { opacity: 0, scale: .78, rotate: -8 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} transition={{ duration: reduceMotion ? 0 : .32, ease: [0.2, .85, .3, 1] }} /><p className="eyebrow">{practice ? 'Practice complete' : 'Round complete'}</p><h1>{winnerNames} {winnerCount > 1 || (practice && selfRow?.result.winner) ? 'win' : 'wins'}!</h1><p>{selfRow?.result.winner ? 'You finished with the lowest total.' : selfRow?.place ? `You placed ${ordinal(selfRow.place)} with ${selfRow.result.score} points.` : 'Lowest score takes the table.'}</p>
     </motion.header>
     <div className="results-actions">{isHost ? <motion.button className={`primary deal ${returning ? 'is-pending' : ''}`} aria-label={practice ? 'Practice again' : returning ? 'Returning to lobby' : 'Return to lobby for another round'} aria-busy={returning} disabled={returning} initial={reduceMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduceMotion ? 0 : .24, duration: reduceMotion ? 0 : .18 }} onClick={() => void returnToLobby()}>{returning && <span className="button-spinner" />}{practice ? 'Practice again' : returning ? 'Returning…' : 'Play another round'}</motion.button> : <p className="waiting-host"><span className="spinner" />Waiting for the host to open the next lobby…</p>}</div>
     <section className="results-list glass" aria-label="Final scores">{rows.map(({ player, result, place }, index) => {
@@ -846,15 +848,6 @@ function flightDuration(kind: TableCue['kind']): number {
   return FLIGHT_DURATIONS[kind];
 }
 
-function flightEase(kind: TableCue['kind']): [number, number, number, number] {
-  if (kind === 'stack') return [.16, 1, .3, 1];
-  if (kind === 'penalty') return [.25, .8, .25, 1];
-  if (kind === 'transfer') return [.2, .75, .2, 1];
-  if (kind === 'exchange') return [.35, .8, .2, 1];
-  if (kind === 'replace') return [.22, .85, .2, 1];
-  return [.22, 1, .36, 1];
-}
-
 function cueLifetime(kind: TableCue['kind']): number {
   if (kind === 'draw') return 520;
   if (kind === 'discard') return 600;
@@ -911,24 +904,14 @@ function SwapFlightLayer({ cue, onLayoutChange }: { cue: TableCue; onLayoutChang
   if (!flights.length || reduceMotion || !active) return null;
   return <motion.div className={`swap-flight-layer ${cue.kind}`} style={{ '--flight-duration': `${duration}s` } as CSSProperties} initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: .06 } }} aria-hidden="true">
     {flights.map((flight, index) => {
-      const direction = index === 0 ? -1 : 1;
-      const deltaX = flight.to.left - flight.from.left;
-      const deltaY = flight.to.top - flight.from.top;
-      const middleX = deltaX / 2 + direction * (cue.kind === 'draw' ? 5 : 16);
-      const middleY = deltaY / 2 + direction * (cue.kind === 'draw' ? 18 : 30);
-      const destinationScaleX = flight.to.width / flight.from.width;
-      const destinationScaleY = flight.to.height / flight.from.height;
-      const travelTimes = cue.kind === 'replace' ? index === 0 ? [0, .08, .42, .94, 1] : [0, .2, .58, .94, 1] : cue.kind === 'draw' ? [0, .06, .5, .94, 1] : [0, .1, .54, .91, 1];
-      const startRotate = index === 0 ? -2 : 2;
-      const middleRotate = index === 0 ? -7 : 7;
-      const transform = (x: number, y: number, rotate: number, scaleX: number, scaleY: number) => `translate3d(${x}px, ${y}px, 0) rotate(${rotate}deg) scale(${scaleX}, ${scaleY})`;
+      const path = cardPath(flight.from, flight.to, flights.length > 1, cue.kind === 'replace' && index === 1);
       return <motion.span key={flight.cardId} className={`card-flight flight-${index + 1} ${flight.faceDirection ? `face-${flight.faceDirection}` : ''}`} data-flight-card={flight.cardId}
         data-flight-from={flight.fromLabel} data-flight-to={flight.toLabel}
         data-flight-distance={Math.round(Math.hypot(flight.to.left - flight.from.left, flight.to.top - flight.from.top))}
-        style={{ left: flight.from.left, top: flight.from.top, width: flight.from.width, height: flight.from.height, transformOrigin: 'top left' }}
-        initial={{ transform: transform(0, 0, startRotate, 1, 1), opacity: 1 }}
-        animate={{ transform: [transform(0, 0, startRotate, 1, 1), transform(0, 0, startRotate, 1, 1), transform(middleX, middleY, middleRotate, Math.sqrt(destinationScaleX), Math.sqrt(destinationScaleY)), transform(deltaX, deltaY, 0, destinationScaleX, destinationScaleY), transform(deltaX, deltaY, 0, destinationScaleX, destinationScaleY)], opacity: [1, 1, 1, 1, 0] }}
-        transition={{ duration, times: travelTimes, ease: flightEase(cue.kind) }}><span className="flight-surface flight-back"><CardBackMark /></span>{flight.face?.rank && flight.face.suit && <span className={`flight-surface flight-front ${flight.face.suit === 'hearts' || flight.face.suit === 'diamonds' ? 'red' : ''}`}><strong>{flight.face.rank}</strong><SuitMark suit={flight.face.suit} /></span>}{flights.length > 1 && <b>{index + 1}</b>}</motion.span>;
+        style={{ left: flight.from.left, top: flight.from.top, width: flight.from.width, height: flight.from.height, transformOrigin: 'center' }}
+        initial={{ transform: path.transform[0], opacity: 1 }}
+        animate={{ transform: path.transform, opacity: path.opacity }}
+        transition={{ duration, times: path.times, ease: 'linear' }}><span className="flight-surface flight-back"><CardBackMark /></span>{flight.face?.rank && flight.face.suit && <span className={`flight-surface flight-front ${flight.face.suit === 'hearts' || flight.face.suit === 'diamonds' ? 'red' : ''}`}><strong>{flight.face.rank}</strong><SuitMark suit={flight.face.suit} /></span>}{flights.length > 1 && <b>{index + 1}</b>}</motion.span>;
     })}
   </motion.div>;
 }
@@ -947,7 +930,9 @@ function locationRect(location: TableLocation): DOMRect | undefined {
 
 function TableActionCue({ cue, previousTitle }: { cue: TableCue; previousTitle?: string }) {
   const reduceMotion = useReducedMotion();
-  return <motion.div className={`table-action-cue ${cue.kind}`} aria-hidden="true" initial={reduceMotion ? false : { opacity: 0, y: 7 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6, transition: { duration: reduceMotion ? 0 : .1 } }} transition={{ delay: reduceMotion ? 0 : .06, duration: reduceMotion ? 0 : .18, ease: [0.22, 1, 0.36, 1] }}>
+  const header = document.querySelector('.game-topbar');
+  if (!header) return null;
+  return createPortal(<motion.div className={`table-action-cue ${cue.kind}`} aria-hidden="true" initial={reduceMotion ? false : { opacity: 0, y: 7 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6, transition: { duration: reduceMotion ? 0 : .1 } }} transition={{ delay: reduceMotion ? 0 : .06, duration: reduceMotion ? 0 : .18, ease: [0.22, 1, 0.36, 1] }}>
     {cue.kind === 'draw' ? <span className="cue-card-single"><CardBackMark /></span>
       : cue.kind === 'discard' ? <span className="cue-icon"><GameGlyph kind="discard" /></span>
         : cue.kind === 'stack' ? <span className="cue-icon"><GameGlyph kind="stack" /></span>
@@ -955,45 +940,34 @@ function TableActionCue({ cue, previousTitle }: { cue: TableCue; previousTitle?:
             : cue.kind === 'transfer' ? <span className="cue-icon"><GameGlyph kind="gift" /></span>
               : <span className="cue-cards"><i /><i /></span>}
     <span><strong>{cue.title}</strong><small><span>{cue.from} <b>{cue.kind === 'exchange' ? '↔' : '→'}</b> {cue.to}</span>{previousTitle && previousTitle !== cue.title && <em>Before · {previousTitle}</em>}</small></span>
-  </motion.div>;
+  </motion.div>, header);
 }
 
-type DecisionAnchor = { left: number; top: number; labelSide: 'below' | 'left' | 'right' };
+type DecisionAnchor = { left: number; top: number };
 
 function measureDecisionAnchor(playerId: string): DecisionAnchor {
   const seat = [...document.querySelectorAll<HTMLElement>('[data-player-seat]')].find((element) => element.dataset.playerSeat === playerId);
-  if (!seat) return { left: window.innerWidth / 2, top: Math.max(110, window.innerHeight * .24), labelSide: 'below' };
+  if (!seat) return { left: window.innerWidth / 2, top: Math.max(110, window.innerHeight * .24) };
   const rect = seat.getBoundingClientRect();
-  const compactLandscape = window.innerHeight <= 500 && window.innerWidth >= 600;
-  const sideAnchoredPhone = window.innerWidth <= 500 && (window.innerHeight <= 680 || rect.bottom > window.innerHeight * .38);
-  const cardHalfWidth = window.innerHeight <= 680 ? compactLandscape ? 21 : 18 : window.innerWidth <= 760 ? 21 : 27;
-  const cardHeight = cardHalfWidth * 2 * 1.4;
+  const compact = window.innerHeight <= 500 && window.innerWidth >= 540;
+  const half = compact || window.innerHeight <= 680 || window.innerWidth <= 760 ? 18 : 27;
+  const height = half * 2.8;
   const center = rect.left + rect.width / 2;
-  if (sideAnchoredPhone) {
-    const seatOnLeft = center < window.innerWidth / 2;
-    const sideCenter = center + (seatOnLeft ? -1 : 1) * (rect.width / 2 + cardHalfWidth + 6);
-    return {
-      left: Math.min(window.innerWidth - cardHalfWidth - 8, Math.max(cardHalfWidth + 8, sideCenter)),
-      top: rect.bottom + 7,
-      labelSide: seatOnLeft ? 'right' : 'left',
-    };
-  }
-  if (compactLandscape) {
-    const seatOnLeft = center < window.innerWidth / 2;
-    const sideCenter = seatOnLeft ? rect.right + cardHalfWidth / 2 : rect.left - cardHalfWidth / 2;
-    const localHandTop = document.querySelector<HTMLElement>('.self-zone .hand-cards')?.getBoundingClientRect().top ?? window.innerHeight;
-    return {
-      left: Math.min(window.innerWidth - cardHalfWidth - 8, Math.max(cardHalfWidth + 8, sideCenter)),
-      top: Math.min(rect.bottom - cardHeight - 14, localHandTop - cardHeight - 7),
-      labelSide: seatOnLeft ? 'left' : 'right',
-    };
-  }
-  const labelSide = window.innerHeight > 680 && rect.bottom > window.innerHeight * .38 ? center > window.innerWidth / 2 ? 'left' : 'right' : 'below';
-  return {
-    left: Math.min(window.innerWidth - cardHalfWidth - 8, Math.max(cardHalfWidth + 8, center)),
-    top: rect.bottom + (window.innerHeight <= 680 ? 7 : 10),
-    labelSide,
-  };
+  // The active player can be in the first of two rows. Anchor below the
+  // entire rail, then slide into the nearest free lane beside the piles.
+  const hands = seat.closest('.opponent-rail')!.querySelectorAll('.hand-cards');
+  const bottom = Math.max(rect.bottom, ...Array.from(hands, (hand) => hand.getBoundingClientRect().bottom));
+  const piles = document.querySelector<HTMLElement>('.pile-zone')!.getBoundingClientRect();
+  const local = document.querySelector<HTMLElement>('.self-zone .hand-cards')!.getBoundingClientRect();
+  const top = Math.min(bottom + 10, window.innerHeight - height - 23);
+  const clearance = half === 27 ? 45 : 25;
+  const obstacles = [piles, local].filter((box) => box.top < top + height + 24 && box.bottom + 8 > top);
+  const bound = (x: number) => Math.min(window.innerWidth - half - 8, Math.max(half + 8, x));
+  const lanes = [center, ...obstacles.flatMap((box) => [box.left - clearance - 6, box.right + clearance + 6])];
+  const left = lanes.map(bound).filter((x) => obstacles.every((box) =>
+    x + clearance <= box.left - 2 || x - clearance >= box.right + 2
+  )).sort((a, b) => Math.abs(a - center) - Math.abs(b - center))[0] ?? bound(center);
+  return { left, top };
 }
 
 function OpponentDecisionStage({ player, receiving, departing, action }: { player: PlayerView; receiving: boolean; departing: boolean; action?: TableCue['kind'] }) {
@@ -1004,13 +978,14 @@ function OpponentDecisionStage({ player, receiving, departing, action }: { playe
       if (frame !== undefined) window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(() => {
         const next = measureDecisionAnchor(player.id);
-        setAnchor((current) => Math.abs(current.left - next.left) < .5 && Math.abs(current.top - next.top) < .5 && current.labelSide === next.labelSide ? current : next);
+        setAnchor((current) => Math.abs(current.left - next.left) < .5 && Math.abs(current.top - next.top) < .5 ? current : next);
       });
     };
     const seat = [...document.querySelectorAll<HTMLElement>('[data-player-seat]')].find((element) => element.dataset.playerSeat === player.id);
     const rail = seat?.closest('.opponent-rail');
     const observer = seat && 'ResizeObserver' in window ? new ResizeObserver(update) : undefined;
     if (seat) observer?.observe(seat);
+    if (rail) observer?.observe(rail);
     rail?.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', update);
     update();
@@ -1022,7 +997,7 @@ function OpponentDecisionStage({ player, receiving, departing, action }: { playe
     };
   }, [player.id]);
   const status = departing ? action === 'replace' ? 'SWAPPING' : 'DISCARDING' : receiving ? 'DRAWING' : 'CHOOSING';
-  return <div data-decision-player={player.id} className={`opponent-decision-stage label-${anchor.labelSide} ${receiving ? 'receiving-draw' : ''} ${departing ? 'departing-draw' : ''}`} style={{ left: anchor.left, top: anchor.top }} role="status" aria-live="polite" aria-label={`${player.name} is ${status.toLowerCase()} a hidden drawn card`}>
+  return <div data-decision-player={player.id} className={`opponent-decision-stage ${receiving ? 'receiving-draw' : ''} ${departing ? 'departing-draw' : ''}`} style={{ left: anchor.left, top: anchor.top, '--owner-x': `${anchor.left}px` } as CSSProperties} role="status" aria-live="polite" aria-label={`${player.name} is ${status.toLowerCase()} a hidden drawn card`}>
     <span className="decision-owner"><strong>{player.name}</strong><small>{status}</small></span>
     <span className="decision-card-anchor" aria-hidden="true"><Card card={{ id: `decision-${player.id}`, slot: -1 }} faceDown /></span>
   </div>;
@@ -1095,7 +1070,7 @@ export function Card({ card, faceDown = false, interactive = false, mini = false
   const description = !card ? 'Empty discard pile' : hidden ? `${actualSlot === undefined || actualSlot < 0 ? 'Hidden' : slotName(actualSlot)} card${actionDescription}` : `${card.rank} of ${card.suit}${actionDescription}`;
   return <button data-card-id={reference ? undefined : card?.id} data-slot={actualSlot} title={description} aria-label={description} aria-busy={pending} className={`playing-card ${hidden ? 'face-down' : ''} ${red ? 'red' : ''} ${interactive ? 'interactive' : ''} ${targetOption ? 'target-option' : ''} ${mini ? 'mini' : ''} ${positioned ? 'positioned' : ''} ${selectionOrder ? 'selected' : ''} ${pending ? 'action-pending' : ''} ${feedback ? `stack-${feedback}` : ''} ${!card ? 'empty' : ''}`} disabled={!interactive || pending} onClick={onClick}>
     <AnimatePresence initial={false} mode="popLayout">
-      {hidden ? <motion.span key="back" className="card-surface card-reverse" initial={{ opacity: 0, rotateY: -88 }} animate={{ opacity: 1, rotateY: 0 }} exit={{ opacity: 0, rotateY: 88 }} transition={{ duration: .22, ease: [0.22, 1, 0.36, 1] }}><CardBackMark /></motion.span> : <motion.span key="front" className="card-surface card-front" initial={{ opacity: 0, rotateY: 88 }} animate={{ opacity: 1, rotateY: 0 }} exit={{ opacity: 0, transition: { duration: 0 } }} transition={{ duration: .22, ease: [0.22, 1, 0.36, 1] }}><span className="corner" data-rank={card!.rank}><b>{card!.rank}</b><SuitMark suit={card!.suit!} /></span><SuitMark suit={card!.suit!} className="center-suit" /></motion.span>}
+      {hidden ? <motion.span key="back" className="card-surface card-reverse" initial={{ opacity: 0, rotateY: -88 }} animate={{ opacity: 1, rotateY: 0 }} exit={{ opacity: 0, rotateY: 88 }} transition={{ duration: .22, ease: [0.22, 1, 0.36, 1] }}><CardBackMark /></motion.span> : <motion.span key="front" className="card-surface card-front" initial={{ opacity: 0, rotateY: 88 }} animate={{ opacity: 1, rotateY: 0 }} exit={{ opacity: 0, transition: { duration: 0 } }} transition={{ duration: .22, ease: [0.22, 1, 0.36, 1] }}><span className="corner" data-rank={card!.rank}><b>{card!.rank}</b><SuitMark suit={card!.suit!} /></span><SuitMark suit={card!.suit!} className="center-suit" />{!positioned && !mini && <span className="corner mirrored" data-rank={card!.rank} aria-hidden="true"><b>{card!.rank}</b><SuitMark suit={card!.suit!} /></span>}</motion.span>}
     </AnimatePresence>
     {positioned && actualSlot !== undefined && <span className="slot-tag">{slotTag(actualSlot)}</span>}
     {targetOption && targetCue && !selectionOrder && <span className={`target-cue ${targetCue}`} aria-hidden="true">{targetCue === 'step-1' ? '1' : targetCue === 'step-2' ? '2' : <GameGlyph kind={targetCue === 'give' ? 'gift' : targetCue === 'peek' ? 'peek' : 'swap'} />}</span>}
@@ -1133,7 +1108,7 @@ function TurnBanner({ game, self, pendingDecision }: { game: GameView; self: Pla
   if (game.transferPending) {
     return <div className="turn-banner transfer-turn" role="status"><strong>Card transfer</strong><span>Waiting for a hidden card</span></div>;
   }
-  return <div className={`turn-banner ${active?.id === self.id ? 'your-turn' : ''} ${game.ending ? 'ending-turn' : ''}`} role="status" aria-live="polite" aria-atomic="true">{game.ending && <span className="ending-state" role="status" aria-live="assertive"><CambrioGlyph decorative compact /><b>{game.ending.reason === 'cambio' ? 'CAMBRIO CALLED' : 'ZERO CARDS'}</b></span>}<motion.strong key={active?.id ?? 'none'} initial={reduceMotion ? false : { opacity: .62, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : .2, ease: [0.22, 1, 0.36, 1] }}>{active?.id === self.id ? 'Your turn' : `${active?.name ?? 'Player'}'s turn`}</motion.strong><span>{pendingDecision === 'discard' ? 'Sending discard…' : pendingDecision === 'swap' ? 'Replacing card…' : game.ending ? `${endingPlayer?.name ?? 'Player'} · ${game.ending.turnsRemaining === 0 ? 'final turn' : `${game.ending.turnsRemaining} ${game.ending.turnsRemaining === 1 ? 'turn' : 'turns'} after this one`}` : game.turnStage === 'awaiting_draw' ? 'Draw from the deck' : game.turnStage === 'deciding' ? 'Discard or replace' : 'Resolving a power'}{!game.ending && nextPlayer && <i className="turn-next">Next {nextPlayer.id === self.id ? 'you' : nextPlayer.name}</i>}</span></div>;
+  return <div className={`turn-banner ${active?.id === self.id ? 'your-turn' : ''} ${game.ending ? 'ending-turn' : ''}`} role="status" aria-live="polite" aria-atomic="true">{game.ending && <span className="ending-state" role="status" aria-live="assertive"><CambrioGlyph decorative compact /><b>{game.ending.reason === 'cambio' ? 'CAMBRIO CALLED' : 'ZERO CARDS'}</b></span>}<motion.strong key={active?.id ?? 'none'} initial={reduceMotion ? false : { opacity: .62, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : .2, ease: [0.22, 1, 0.36, 1] }}>{active?.id === self.id ? 'Your turn' : `${active?.name ?? 'Player'}'s turn`}</motion.strong><span>{pendingDecision === 'discard' ? 'Sending discard…' : pendingDecision === 'swap' ? 'Replacing card…' : game.ending ? `${endingPlayer?.name ?? 'Player'} · ${game.ending.turnsRemaining === 0 ? 'final turn' : `${game.ending.turnsRemaining} ${game.ending.turnsRemaining === 1 ? 'turn' : 'turns'} after this one`}` : game.turnStage === 'awaiting_draw' ? active?.id === self.id ? 'Draw from the deck' : 'Waiting for draw' : game.turnStage === 'deciding' ? active?.id === self.id ? 'Discard or replace' : 'Choosing a card' : 'Resolving a power'}{!game.ending && nextPlayer && <i className="turn-next">Next {nextPlayer.id === self.id ? 'you' : nextPlayer.name}</i>}</span></div>;
 }
 
 function Countdown({ deadline, pausedMs }: { deadline?: number; pausedMs?: number }) {
@@ -1327,7 +1302,7 @@ export function CambrioGlyph({ decorative = false, compact = false }: { decorati
 }
 
 function CardBackMark() {
-  return <span className="card-back-mark" aria-hidden="true"><svg className="card-back-art" viewBox="0 0 48 64" fill="none"><path d="M12 21.5c3.2-5.1 7.1-7.6 12-7.6 5.3 0 9.4 2.6 12.4 7.8m-3.8-4.5 6.3-1.7-4.2-4.8M36 42.5c-3.2 5.1-7.1 7.6-12 7.6-5.3 0-9.4-2.6-12.4-7.8m3.8 4.5-6.3 1.7 4.2 4.8M24 24.2 31.8 32 24 39.8 16.2 32 24 24.2Z" /><path className="card-back-dots" d="M9 9.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm30 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3ZM9 51.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm30 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z" /></svg></span>;
+  return <span className="card-back-mark" aria-hidden="true" />;
 }
 
 function GameGlyph({ kind }: { kind: GameGlyphKind }) {

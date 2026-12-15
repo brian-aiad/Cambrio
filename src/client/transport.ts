@@ -49,6 +49,7 @@ class HttpRealtimeTransport implements ClientTransport {
   private lastPresenceAt = 0;
   private readonly revisionScope = new RoomRevisionScope();
   private pollRequested = false;
+  private pendingRevision = -1;
   private signalRoomCode?: string;
   private signalController?: AbortController;
   private signalRetryTimer?: number;
@@ -103,9 +104,11 @@ class HttpRealtimeTransport implements ClientTransport {
 
   private async action(event: 'room:action' | 'game:action', payload: unknown, milliseconds: number): Promise<ActionAck> {
     const membership = this.membership;
+    const sentAt = Date.now();
     const response = await this.request({ operation: 'action', event, payload, membership }, milliseconds);
     if (this.active && sameMembership(membership, this.membership)) {
       this.consume(response);
+      if (response.ack?.ok && response.membership) this.lastPresenceAt = Math.max(this.lastPresenceAt, sentAt);
       if (!membership && this.membership) this.requestImmediatePoll();
     }
     return response.ack ?? { clientActionId: '', ok: false, message: 'The server returned no acknowledgement.' };
@@ -123,13 +126,13 @@ class HttpRealtimeTransport implements ClientTransport {
         const requestedMembership = this.membership;
         const now = Date.now();
         const presence = now - this.lastPresenceAt >= 5_000;
-        if (presence) this.lastPresenceAt = now;
         const response = await this.request({ operation: 'sync', membership: requestedMembership, presence }, 7_000);
         // A leave, queue promotion, or new room action can finish while an
         // older sync is still in flight. That response belongs to the old
         // membership and must not resurrect or overwrite it.
         if (!this.active || !sameMembership(requestedMembership, this.membership)) return;
         if (!response.state && !response.left) throw new Error('Could not sync the table.');
+        if (presence) this.lastPresenceAt = Math.max(this.lastPresenceAt, now);
         this.consume(response);
       } else {
         const response = await fetch(new URL('/api/health', this.endpoint), { signal: AbortSignal.timeout(5_000) });
@@ -146,7 +149,11 @@ class HttpRealtimeTransport implements ClientTransport {
     } finally {
       this.polling = false;
       if (this.active) {
-        if (this.pollRequested && !document.hidden) {
+        // Signals arriving during a sync often describe the snapshot we just
+        // received. Only fetch again when a newer revision is still missing.
+        const behind = this.pendingRevision > this.revisionScope.latestRevision;
+        this.pendingRevision = -1;
+        if ((this.pollRequested || behind) && !document.hidden) {
           this.pollRequested = false;
           queueMicrotask(() => void this.poll());
         } else if (this.membership || this.failures) {
@@ -215,6 +222,7 @@ class HttpRealtimeTransport implements ClientTransport {
 
   private followRoom(roomCode?: string) {
     if (roomCode === this.signalRoomCode && (this.signalController || this.signalRetryTimer)) return;
+    this.pendingRevision = -1;
     this.revisionScope.follow(roomCode);
     const generation = ++this.signalGeneration;
     this.signalController?.abort();
@@ -275,7 +283,9 @@ class HttpRealtimeTransport implements ClientTransport {
       const signal = typeof frame[2] === 'string' ? JSON.parse(frame[2]) as { revision?: unknown; actorPlayerId?: unknown } : frame[2] as { revision?: unknown; actorPlayerId?: unknown } | undefined;
       if (signal?.actorPlayerId === this.membership?.playerId) return;
       if (typeof signal?.revision === 'number' && signal.revision <= this.revisionScope.latestRevision) return;
-      this.requestImmediatePoll();
+      if (this.polling && typeof signal?.revision === 'number') {
+        this.pendingRevision = Math.max(this.pendingRevision, signal.revision);
+      } else this.requestImmediatePoll();
     } catch {
       // Subscription acknowledgements and keep-alive frames carry no state.
     }

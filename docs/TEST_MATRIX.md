@@ -96,3 +96,16 @@ $env:CAMBRIO_LOAD_ROOMS='50'
 npm run stress:socket
 Remove-Item Env:CAMBRIO_LOAD_ROOMS
 ```
+
+## Hosted eight-player round
+
+Run `CAMBRIO_AUDIT_URL=https://cambrio.vercel.app npm run audit:online-eight` only for an authorized online playtest. It creates a new private game using eight synthetic Chromium sessions and a ninth queued guest. It exercises the opening hold, private decisions, replacements, discards, a forced network pause and recovery, the last rotation, results and rematch. The script uses remembered cards from the eight opening peeks to exercise stacks, penalties and transfers when the shuffle permits. Power coverage depends on the deal. Inspect the flags and powers in the ignored run directory under `output/playwright/eight-*`. No room code or credentials are needed as arguments.
+
+Timing samples use one host clock and measure when each browser renders the accepted draw or changed discard in the DOM. Spread is the last timestamp minus the first across all eight seats. A move going directly to results has no discard sample. The independent visual fixtures cover repeatable Black King choices, maximum hands and every seat without writing to a live match.
+
+| Motion | Prior issue | Regression check |
+| --- | --- | --- |
+| Card flight | Repeated easing caused a pause halfway | Continuous center path, opposite swap lanes, exact landing and frame budget |
+| Opponent draw | The active seat in row one covered a hand in row two | Visible hands and an unobstructed decision card, piles and call button |
+| Move feedback | The floating caption could obscure a target | Header caption and persistent turn banner, including compressed moves |
+| Results | Celebration competes with scores | Short crown entrance with immediate rematch and reduced motion |

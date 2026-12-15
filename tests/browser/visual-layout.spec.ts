@@ -700,3 +700,35 @@ test('the card gallery renders one accessible face for all 52 unique cards', asy
   expect(labels.every((label) => Boolean(label && /of (clubs|diamonds|hearts|spades)/i.test(label)))).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 });
+
+test('eight-seat draws, choices and gifts leave every hand and the call button clear', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [width, height] of [[320, 568], [390, 844], [568, 320], [844, 390], [768, 1024], [1024, 768], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    for (const scene of ['transfer', 'black-choice', 'own-select', 'drawn', 'all-six', 'opponent-drawn&active=4']) {
+      await page.goto(`/__visual-audit?players=8&scene=${scene}`);
+      if (scene === 'transfer') await expect(page.locator('.transfer-prompt')).toBeVisible();
+      await expect(page.locator('.opponent-rail .player-hand')).toHaveCount(7);
+      const collisions = await page.evaluate(() => {
+        const nodes = [...document.querySelectorAll<HTMLElement>(
+          '.player-hand .playing-card,.decision-card-anchor,.decision-owner,.interaction-prompt,.drawn-panel,.cambio-button'
+        )];
+        const boxes = nodes.map(node => node.getBoundingClientRect());
+        const errors: string[] = [];
+        boxes.forEach((a, i) => {
+          if (!a.width || a.left < -1 || a.top < -1 || a.right > innerWidth + 1 || a.bottom > innerHeight + 1) {
+            errors.push('clipped ' + nodes[i].className);
+          }
+          for (let j = 0; j < i; j++) {
+            const b = boxes[j];
+            if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) {
+              errors.push(nodes[i].className + ' overlaps ' + nodes[j].className);
+            }
+          }
+        });
+        return errors;
+      });
+      expect(collisions, `${width}×${height} ${scene}`).toEqual([]);
+    }
+  }
+});

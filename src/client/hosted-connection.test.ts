@@ -43,3 +43,33 @@ describe('hosted connection lifecycle', () => {
     expect(transport.connected).toBe(false);
   });
 });
+
+it.each([4, 5])('coalesces revision notifications during sync without dropping newer state (%i)', async revision => {
+  vi.stubEnv('VITE_HTTP_TRANSPORT', 'true');
+  vi.useFakeTimers();
+  const membership = { roomCode: 'PLAY2458', playerId: 'test-1', waiting: false };
+  history.replaceState(null, '', '/room/PLAY2458');
+  sessionStorage.setItem('cambrio:http-membership', JSON.stringify(membership));
+  let send!: ReadableStreamDefaultController<Uint8Array>;
+  const stream = new ReadableStream<Uint8Array>({ start(controller) { send = controller; } });
+  let finish!: (response: Response) => void;
+  const sync = vi.fn(() => new Promise<Response>(resolve => { finish = resolve; }));
+  vi.stubGlobal('fetch', (url: string) => url.endsWith('/api/signal') ? Promise.resolve(new Response(stream)) : sync());
+  const transport = createClientTransport(location.origin, { visitorId: 'test-visitor', anonymous: true });
+  try {
+    await vi.advanceTimersByTimeAsync(1);
+    for (const number of [revision, 3]) {
+      send.enqueue(new TextEncoder().encode(`data: message,room,{"revision":${number},"actorPlayerId":"other"}\n\n`));
+    }
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sync).toHaveBeenCalledOnce();
+    finish(Response.json({ membership, state: { code: membership.roomCode, phase: 'game', revision: 4 } }));
+    await vi.advanceTimersByTimeAsync(5);
+    expect(sync).toHaveBeenCalledTimes(revision === 4 ? 1 : 2);
+  } finally {
+    transport.disconnect();
+    send.close();
+    sessionStorage.removeItem('cambrio:http-membership');
+    history.replaceState(null, '', '/');
+  }
+});
