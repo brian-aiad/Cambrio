@@ -58,6 +58,7 @@ class HttpRealtimeTransport implements ClientTransport {
   private signalController?: AbortController;
   private retiringSignal?: AbortController;
   private signalRetryTimer?: number;
+  private signalRetryDelay = 1_000;
   private signalGeneration = 0;
   private streamingViews = false;
   private readonly endpoint: string;
@@ -183,6 +184,13 @@ class HttpRealtimeTransport implements ClientTransport {
 
   private wakeWhenVisible = () => {
     if (!this.active || document.hidden) return;
+    // Resume a blocked subscription immediately when the browser comes
+    // back online or a suspended table becomes visible.
+    if (this.signalRetryTimer !== undefined && this.signalRoomCode && !this.signalController) {
+      window.clearTimeout(this.signalRetryTimer);
+      this.signalRetryTimer = undefined;
+      void this.openSignalStream(this.signalRoomCode, this.signalGeneration);
+    }
     this.requestImmediatePoll();
   };
 
@@ -255,6 +263,8 @@ class HttpRealtimeTransport implements ClientTransport {
     this.catchUpTimer = undefined;
     this.signalController = undefined;
     this.streamingViews = false;
+    this.signalRetryTimer = undefined;
+    this.signalRetryDelay = 1_000;
     this.signalRoomCode = roomCode;
     if (roomCode && this.active) void this.openSignalStream(roomCode, generation);
   }
@@ -293,6 +303,7 @@ class HttpRealtimeTransport implements ClientTransport {
         if (done || controller.signal.aborted || generation !== this.signalGeneration) break;
         if (renew === undefined && this.signalController === controller) {
           retirePrevious();
+          this.signalRetryDelay = 1_000;
           this.streamingViews = response.headers.get('x-cambrio-stream') === 'views-v1';
           renew = window.setTimeout(() => {
             if (this.signalController === controller) void this.openSignalStream(roomCode, generation);
@@ -317,10 +328,14 @@ class HttpRealtimeTransport implements ClientTransport {
         this.signalController = undefined;
       }
       if (current && !controller.signal.aborted && this.active && generation === this.signalGeneration && roomCode === this.signalRoomCode) {
+        // Keep the first retry quick. Space out sustained failures and
+        // stagger seats while the independent polling path remains active.
+        const delay = this.signalRetryDelay + Math.random() * 250;
+        this.signalRetryDelay = Math.min(12_000, this.signalRetryDelay * 2);
         this.signalRetryTimer = window.setTimeout(() => {
           this.signalRetryTimer = undefined;
           void this.openSignalStream(roomCode, generation);
-        }, 1_000);
+        }, delay);
       }
     }
   }

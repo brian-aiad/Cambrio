@@ -204,3 +204,35 @@ it.each(['acting', 'watching', 'paused'])('aligns the next sync with an expiring
     history.replaceState(null, '', '/');
   }
 });
+
+it('backs off a blocked live stream while polling and retries immediately on network recovery', async () => {
+  vi.stubEnv('VITE_HTTP_TRANSPORT', 'true');
+  vi.useFakeTimers();
+  const membership = { roomCode: 'PLAY2458', playerId: 'test-1', waiting: false };
+  history.replaceState(null, '', '/room/PLAY2458');
+  sessionStorage.setItem('cambrio:http-membership', JSON.stringify(membership));
+  const state = { code: membership.roomCode, selfPlayerId: membership.playerId, phase: 'game', revision: 4 };
+  const sync = vi.fn(() => Response.json({ membership, state }));
+  const signal = vi.fn(() => new Response(null, { status: 503 }));
+  vi.stubGlobal('fetch', async (url: string) => url.endsWith('/api/signal') ? signal() : sync());
+  const transport = createClientTransport(location.origin, { visitorId: 'test-visitor', anonymous: true });
+  try {
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(signal).toHaveBeenCalledTimes(4);
+    expect(sync.mock.calls.length).toBeGreaterThan(14);
+    expect(transport.connected).toBe(true);
+    signal.mockImplementation(() => new Response('data: subscribe,cambrio:signal:PLAY2458,1\n\n'));
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(signal).toHaveBeenCalledTimes(5);
+    await vi.advanceTimersByTimeAsync(1300);
+    expect(signal).toHaveBeenCalledTimes(6);
+    transport.disconnect();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(signal).toHaveBeenCalledTimes(6);
+  } finally {
+    transport.disconnect();
+    sessionStorage.removeItem('cambrio:http-membership');
+    history.replaceState(null, '', '/');
+  }
+});
