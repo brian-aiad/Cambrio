@@ -156,6 +156,13 @@ async function usePower(actor, turn) {
   const prompt = actor.locator('.selecting-prompt');
   if (!(await prompt.count())) return;
   const kind = (await prompt.locator('.ability-chip').textContent()).trim();
+  // A stack may already have replaced the discard caption.
+  const caption = actor.locator('.table-action-cue.discard');
+  const displayed = await caption.evaluateAll((items) => items.map((item) => ({
+    power: item.querySelector('small').textContent,
+    clipped: [...item.querySelectorAll('strong, small > span')].some((line) => line.scrollWidth > line.clientWidth + 1),
+  })));
+  for (const value of displayed) assert.deepEqual(value, { power: kind, clipped: false });
   await wait(260);
   await geometry('power ' + kind);
   if (powers.has(kind) && !/black king/i.test(kind)) {

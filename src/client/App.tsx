@@ -447,18 +447,16 @@ export function GameTable({ room, send, sendRoom, practice = false }: { practice
           const stackActor = kind === 'stack' && game.lastPublicEvent?.type === 'stack' && game.lastPublicEvent.version === game.version
             ? game.players.find((player) => player.id === game.lastPublicEvent?.playerId)?.name
             : source.zone === 'hand' ? source.playerName : undefined;
-          const sourceOwner = kind === 'stack' && game.lastPublicEvent?.type === 'stack'
-            ? game.players.find((candidate) => candidate.id === game.lastPublicEvent?.sourcePlayerId)?.name
-            : undefined;
-          let title = kind === 'stack' && source.zone === 'hand'
-            ? `${stackActor ?? source.playerName} stacked${sourceOwner && sourceOwner !== stackActor ? ` ${sourceOwner}'s card` : ''}${publicCard ? ` · ${publicCard}` : ''}`
+          const title = kind === 'stack' && source.zone === 'hand'
+            ? `${stackActor ?? source.playerName} stacked${publicCard ? ` ${publicCard}` : ''}`
             : source.zone === 'drawn' || source.zone === 'decision'
               ? `${previous.activePlayerName ?? 'Player'} discarded${publicCard ? ` ${publicCard}` : ' the draw'}`
               : source.zone === 'deck'
                 ? `${previous.activePlayerName ?? 'Player'} drew and discarded${publicCard ? ` ${publicCard}` : ''}`
                 : source.zone === 'hand' ? `${source.playerName} replaced a card` : 'Card moved';
-          if (kind === 'discard' && game.lastPublicEvent?.type === 'power' && game.lastPublicEvent.powerKind && game.lastPublicEvent.version === game.version) title += ` · ${powerName(game.lastPublicEvent.powerKind)} begins`;
-          cue = { id: game.version, kind, title, actorPlayerId: kind === 'stack' ? game.lastPublicEvent?.playerId : previous.activePlayerId, movements: [discarded], coveredDiscard: previous.discard };
+          const powerLabel = kind === 'discard' && game.lastPublicEvent?.type === 'power' && game.lastPublicEvent.powerKind && game.lastPublicEvent.version === game.version
+            ? powerName(game.lastPublicEvent.powerKind) : undefined;
+          cue = { id: game.version, kind, title, powerLabel, actorPlayerId: kind === 'stack' ? game.lastPublicEvent?.playerId : previous.activePlayerId, movements: [discarded], coveredDiscard: previous.discard };
         }
       }
     } else if (previous.turnStage === 'awaiting_draw' && current.turnStage === 'deciding') {
@@ -647,7 +645,7 @@ export function GameTable({ room, send, sendRoom, practice = false }: { practice
       {game.paused && <PauseRecoveryControl room={room} game={game} sendRoom={sendRoom} />}
       <AnimatePresence>{stackFeedback && stackFeedback.kind !== 'trying' && <StackResult feedback={stackFeedback as StackFeedbackState & { kind: Exclude<StackFeedback, 'trying'> }} reduceMotion={Boolean(reduceMotion)} />}</AnimatePresence>
       <AnimatePresence>{tableCue && <SwapFlightLayer key={`flight-${tableCue.id}`} cue={tableCue} onLayoutChange={dismissTableCue} />}</AnimatePresence>
-      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{caption && `${caption.title}. ${spokenLocation(caption.movements[0].from)} ${caption.kind === 'exchange' ? 'exchanged with' : 'to'} ${spokenLocation(caption.movements[0].to)}`}</span>
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{caption && `${caption.title}. ${caption.powerLabel ? caption.powerLabel + '. ' : ''}${spokenLocation(caption.movements[0].from)} ${caption.kind === 'exchange' ? 'exchanged with' : 'to'} ${spokenLocation(caption.movements[0].to)}`}</span>
       {caption && <TableActionCue key={caption.id} cue={caption} />}
       {game.ending && <EndingAnnouncement key={`${game.ending.reason}-${game.ending.triggerPlayerId}`} game={game} />}
       <InteractionOverlay game={game} self={self} revealVisible={revealVisible} begin={() => beginHold.current()} end={() => endHold.current()} pending={localActionPending} send={performAction} denseTargetMode={denseTargetMode} focusedTargetName={focusedOpponent?.name} />
@@ -815,7 +813,7 @@ type HandLocation = { zone: 'hand'; playerId: string; playerName: string; slot: 
 type DecisionLocation = { zone: 'decision'; playerId: string; playerName: string };
 type TableLocation = HandLocation | DecisionLocation | { zone: 'discard' } | { zone: 'deck' } | { zone: 'drawn' };
 type TableMovement = { cardId: string; from: TableLocation; to: TableLocation; face?: CardView; faceDirection?: 'reveal' | 'conceal' };
-type TableCue = { id: number; kind: 'draw' | 'exchange' | 'replace' | 'transfer' | 'discard' | 'stack' | 'penalty'; title: string; actorPlayerId?: string; movements: TableMovement[]; coveredDiscard?: CardView };
+type TableCue = { id: number; kind: 'draw' | 'exchange' | 'replace' | 'transfer' | 'discard' | 'stack' | 'penalty'; title: string; powerLabel?: string; actorPlayerId?: string; movements: TableMovement[]; coveredDiscard?: CardView };
 type TableSnapshot = { locations: Map<string, TableLocation>; discardId?: string; discard?: CardView; drawn?: CardView; deckCount: number; turnStage?: GameView['turnStage']; activePlayerId?: string; activePlayerName?: string; powerKind?: PowerKind; stackOpen: boolean };
 
 function snapshotTable(game: GameView): TableSnapshot {
@@ -976,7 +974,7 @@ function TableActionCue({ cue }: { cue: TableCue }) {
     data-destination-slot={to.zone === 'hand' ? to.slot : undefined}
     aria-hidden="true" initial={reduceMotion ? false : { opacity: 0, y: 7 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6, transition: { duration: reduceMotion ? 0 : .1 } }} transition={{ delay: reduceMotion ? 0 : .06, duration: reduceMotion ? 0 : .18, ease: [0.22, 1, 0.36, 1] }}>
     <span><strong>{cue.title}</strong><small>
-      <CueEndpoint location={from} /><b>{cue.kind === 'exchange' ? '↔' : '→'}</b><CueEndpoint location={to} />
+      {cue.powerLabel ? <span>{cue.powerLabel}</span> : <><CueEndpoint location={from} /><b>{cue.kind === 'exchange' ? '↔' : '→'}</b><CueEndpoint location={to} /></>}
     </small></span>
   </motion.div>, header);
 }
