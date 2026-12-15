@@ -96,7 +96,7 @@ test('two real browsers complete home, lobby, peek, ending, results, and rematch
       }
     }
     await host.page.getByRole('button', { name: /how to play cambrio/i }).click();
-    await expect(host.page.getByText('Fast, public, and risky')).toBeVisible();
+    await expect(host.page.getByText(/Stack before the next draw/i)).toBeVisible();
     await host.page.keyboard.press('Escape');
     await expect(host.page.locator('.game-page')).toBeVisible();
 
@@ -310,6 +310,12 @@ test('spectators see opponent draws staged at that player before discard or repl
         ]);
         await actor.locator('.self-zone .playing-card').first().click();
         await replaceStory;
+        for (const viewer of [actor, observer]) {
+          const cue = viewer.locator('.table-action-cue.replace');
+          await expect(cue).toHaveAttribute('data-source-slot', '0');
+          await expect(cue).toContainText(actorName + ' TL');
+          await expect(viewer.locator('[role="status"]').filter({ hasText: /replaced a card.*top left to Discard/i })).toHaveCount(1);
+        }
         await expect(observer.locator('.decision-owner')).toContainText('SWAPPING');
       }
       await expect(observer.locator('.swap-flight-layer')).toHaveCount(0, { timeout: 2_000 });

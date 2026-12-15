@@ -6,21 +6,27 @@ async (page) => {
   await page.goto('http://localhost:5173/__visual-audit?scene=own-select&players=4');
   await page.waitForTimeout(500);
   await page.locator('.self-zone [data-card-id="p0-card-2"]').click();
-  await page.waitForTimeout(180);
+  await page.locator('.power-hold').focus();
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(250);
   if (await page.locator('.playing-card:not(.face-down)').count() !== 2) throw new Error('Own peek did not reveal exactly one hand card plus the discard.');
-  if (!(await page.locator('.interaction-prompt').textContent())?.includes('Memorize')) throw new Error('Own peek does not show the timed memory prompt.');
+  if (!(await page.locator('.interaction-prompt').textContent())?.includes('Hold to peek')) throw new Error('Own peek does not show the hold prompt.');
   if ((await page.locator('.selection-order small').textContent()) !== 'PEEK') throw new Error('A peek target was mislabeled as a swap endpoint.');
-  await page.screenshot({ path: `${root}/own-peek-auto-reveal.png` });
-  await page.waitForTimeout(1_750);
+  await page.screenshot({ path: `${root}/own-peek-held.png` });
+  await page.keyboard.up('Space');
+  await page.locator('.power-hold').waitFor({ state: 'detached' });
   if (await page.locator('.playing-card:not(.face-down)').count() !== 1) throw new Error('Own peek did not conceal automatically.');
 
   await page.goto('http://localhost:5173/__visual-audit?scene=opponent-select&players=4');
   await page.waitForTimeout(500);
   await page.locator('.opponent-rail [data-card-id="p2-card-1"]').click();
-  await page.waitForTimeout(180);
+  await page.locator('.power-hold').focus();
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(250);
   if (await page.locator('.playing-card:not(.face-down)').count() !== 2) throw new Error('Opponent peek did not reveal exactly one target card plus the discard.');
-  await page.screenshot({ path: `${root}/opponent-peek-auto-reveal.png` });
-  await page.waitForTimeout(1_750);
+  await page.screenshot({ path: `${root}/opponent-peek-held.png` });
+  await page.keyboard.up('Space');
+  await page.locator('.power-hold').waitFor({ state: 'detached' });
   if (await page.locator('.playing-card:not(.face-down)').count() !== 1) throw new Error('Opponent peek did not conceal automatically.');
 
   await page.goto('http://localhost:5173/__visual-audit?scene=blind-own&players=4');
@@ -39,10 +45,13 @@ async (page) => {
   await page.waitForTimeout(500);
   await page.locator('.self-zone [data-card-id="p0-card-1"]').click();
   await page.locator('.opponent-rail [data-card-id="p1-card-2"]').click();
-  await page.waitForTimeout(180);
+  await page.locator('.power-hold').focus();
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(250);
   if (await page.locator('.playing-card:not(.face-down)').count() !== 3) throw new Error('Black King did not reveal exactly two targets plus the discard.');
-  await page.screenshot({ path: `${root}/black-king-auto-reveal.png` });
-  await page.waitForTimeout(1_750);
+  await page.screenshot({ path: `${root}/black-king-held.png` });
+  await page.keyboard.up('Space');
+  await page.locator('.power-hold').waitFor({ state: 'detached' });
   if (!(await page.locator('.interaction-prompt').textContent())?.includes('Choose whether these two cards switch places.')) throw new Error('Black King did not advance to the swap-or-keep choice.');
   if (await page.locator('.playing-card:not(.face-down)').count() !== 1) throw new Error('Black King target ranks remained in the rendered choice state after concealment.');
   if (await page.locator('.selection-order').count() !== 2) throw new Error('Black King did not retain both numbered position markers for its decision.');
@@ -63,5 +72,5 @@ async (page) => {
   await page.locator('.opponent-rail .target-focus-control').last().click();
   if (await page.locator('.dense-target-panel .playing-card.target-option').count() !== 4) throw new Error('The dense focus panel did not promote the chosen opponent’s four stable slots.');
 
-  return { ownPeek: 'auto', opponentPeek: 'auto', blindSwap: 'numbered two taps', blackKing: 'numbered reveal then swap', denseEightPlayerTargets: '7 opponents then 4 stable slots' };
+  return { ownPeek: 'hold', opponentPeek: 'hold', blindSwap: 'numbered two taps', blackKing: 'numbered reveal then swap', denseEightPlayerTargets: '7 opponents then 4 stable slots' };
 }

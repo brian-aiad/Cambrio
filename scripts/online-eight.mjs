@@ -25,6 +25,7 @@ const streams = [];
 const started = Date.now();
 const errors = [],
   timings = [],
+  routes = [],
   requests = [],
   issues = [],
   actions = [],
@@ -176,7 +177,16 @@ async function usePower(actor, turn) {
     await wait(180);
   }
   if (await actor.locator('.power-prompt').count()) {
-    for (const p of pages.filter((p) => p !== actor)) assert.equal(await p.locator('.player-hand .card-front').count(), 0);
+    const hold = actor.locator('.power-hold');
+    await hold.focus();
+    const faces = actor.locator('.player-hand .card-front');
+    assert.equal(await faces.count(), 0);
+    await actor.keyboard.down('Space');
+    await faces.first().waitFor();
+    assert.equal(await faces.count(), /black king/i.test(kind) ? 2 : 1);
+    await Promise.all(pages.filter((p) => p !== actor).map(async (p) => assert.equal(await p.locator('.player-hand .card-front').count(), 0)));
+    await actor.keyboard.up('Space');
+    await faces.first().waitFor({ state: 'detached' });
     if (/black king/i.test(kind)) {
       await actor.locator('.power-choice').waitFor();
       await click(actor, powers.has(kind) ? '.power-choice button:last-of-type' : '.power-choice .primary');
@@ -184,6 +194,28 @@ async function usePower(actor, turn) {
     await actor.locator('.power-prompt').waitFor({ state: 'detached' });
   }
   powers.add(kind);
+}
+
+async function readSource(card) {
+  return card.evaluate((el) => ({
+    player: el.parentElement.dataset.playerId,
+    slot: el.dataset.slot,
+    label: el.closest('.player-hand').querySelector('.seat-identity b').textContent + ' ' + el.parentElement.dataset.position,
+  }));
+}
+
+async function checkSource(kind, source, actor) {
+  const views = await all((p) => p.locator('.table-action-cue.' + kind).evaluate((el) => {
+    const label = el.querySelector('.cue-endpoint');
+    return {
+      player: el.dataset.sourcePlayer,
+      slot: el.dataset.sourceSlot,
+      label: label.textContent,
+      visible: label.getBoundingClientRect().width > 0 && label.scrollWidth <= label.clientWidth + 1,
+    };
+  }));
+  for (const view of views) assert.deepEqual(view, { ...source, visible: true });
+  routes.push({ kind, seat: pages.indexOf(actor), slot: source.slot, label: source.label, viewers: views.length });
 }
 
 async function stack(actor, turn) {
@@ -203,20 +235,25 @@ async function stack(actor, turn) {
   }
   const hit = targets.find((c) => c.rank === rank && pages[c.i] !== actor);
   if (!hit) return;
+  const source = await readSource(pages[hit.i].locator('.self-zone [data-card-id="' + hit.id + '"]'));
   if (!transfer) {
     const p = pages.find((candidate, i) => candidate !== actor && i !== hit.i);
     const result = await click(p, '.opponent-rail [data-card-id="' + hit.id + '"]');
     assert.equal(result.outcome, 'stack_success');
     await p.locator('.transfer-prompt').waitFor();
+    await checkSource('stack', source, p);
     await wait(600);
     await shot(p, 'gift-' + turn);
     await geometry('gift');
+    const gift = await readSource(p.locator('.self-zone .playing-card.interactive').first());
     await click(p, '.self-zone .playing-card.interactive');
+    await checkSource('transfer', gift, p);
     await p.locator('.transfer-prompt').waitFor({ state: 'detached' });
     transfer = true;
   } else if (!ownStack) {
     const result = await click(pages[hit.i], '.self-zone [data-card-id="' + hit.id + '"]');
     assert.equal(result.outcome, 'stack_success');
+    await checkSource('stack', source, pages[hit.i]);
     ownStack = true;
   }
 }
@@ -297,10 +334,18 @@ try {
       await shot(pages[(index + 1) % 8], 'observer-' + turn);
     }
     const replace = turn === 0 || turn === 4 || turn === 8;
+    const options = active.locator('.self-zone .playing-card.interactive');
+    const selected = replace ? options.nth((turn / 4) % (await options.count())) : undefined;
+    const source = selected && await readSource(selected);
     const decision = Date.now();
-    await click(active, replace ? '.self-zone .playing-card.interactive' : '.discard-drawn');
+    if (source) await click(active, `.self-zone .playing-card[data-slot="${source.slot}"]`);
+    else await click(active, '.discard-drawn');
     if (await active.locator('.results-page').count()) break;
     await observe(active, replace ? 'replace' : 'discard', decision, old);
+    if (source) {
+      await checkSource('replace', source, active);
+      if (turn === 0) await shot(pages[(index + 1) % 8], 'replacement');
+    }
     await wait(600);
     if (!transfer || !ownStack || !penalty) await stack(active, turn);
     await wait(300);
@@ -355,6 +400,7 @@ try {
     ownStack,
     offline,
     powers: [...powers],
+    routes,
     owners: owners.size,
     errors,
     issues,

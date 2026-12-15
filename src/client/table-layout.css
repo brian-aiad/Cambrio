@@ -13,7 +13,6 @@
 .result-row .score small { display:block; font-size:10px; color:#555c73; text-align:right; }
 .lobby-rules .briefing-flow small { font-size:14px; }
 .lobby-player .ready-dot,.lobby-player .host-badge { font-size:10px; }
-.lobby .lobby-seat-empty small { font-size:12px; }
 @media(max-width:760px) {
   .lobby .briefing-title .eyebrow,.briefing-flow .rule-copy .game-glyph { display:none; }
   .lobby .briefing-flow small { font-size:11px; }
@@ -144,7 +143,7 @@
 @media (max-width:760px) {
   .game-topbar:has(.table-action-cue) .brand-word { visibility:hidden; }
   .game-topbar .table-action-cue { left:54px; max-width:calc(100% - 192px); gap:4px; }
-  .game-topbar .table-action-cue > span:first-child { display:none; }
+
   .game-topbar .table-action-cue strong,.game-topbar .table-action-cue small > span { font-size:10px; }
 }
 @media (min-width:761px) and (min-height:501px) {
@@ -185,3 +184,41 @@
 @media (prefers-reduced-motion:reduce) {
   .game-page .table-center .pile-zone { transition:none; }
 }
+
+
+/* Labels stay put while the cards travel. Keep the slot visible for long names. */
+.game-topbar .table-action-cue strong { text-transform:none; font-weight:800; }
+.game-topbar .table-action-cue small { min-width:0; }
+.game-topbar .table-action-cue small > .cue-endpoint { display:flex; gap:.3em; min-width:0; }
+.cue-endpoint > span { overflow:hidden; text-overflow:ellipsis; }
+.game-topbar .table-action-cue small b { background:none; margin-inline:2px; }
+.game-page .active-turn .hand-cards::before { border:none; box-shadow:none; animation:none; }
+.game-page .player-hand .playing-card.target-option:not(.selected):not(:focus-visible)::after { box-shadow:none; border:none; }
+.game-page .playing-card.target-option:not(.selected) { border-color:#7effd7; }
+.game-page .player-hand .slot-tag { border:none; background:#163ea3; }
+.game-page .player-hand .playing-card:not(.face-down) .slot-tag { background:#eef1f8; }
+.hand-slot.flight-source::before {
+  content:""; position:absolute; inset:0; border-radius:var(--radius-card); z-index:6;
+  pointer-events:none; box-shadow:0 0 0 2px #8bffdf; animation:source-mark .75s ease-out both;
+}
+@keyframes source-mark { 0%,45% { opacity:1; } 100% { opacity:0; } }
+.game-page .power-prompt:not(.is-choosing) .ability-chip { display:none; }
+.power-prompt .power-resolution { flex:1; min-width:0; }
+.power-prompt .reveal-status { grid-template-columns:minmax(0,1fr) auto; min-width:0; width:100%; }
+.power-prompt .peek-context { position:relative; min-width:0; overflow-wrap:anywhere; min-height:42px; display:grid; align-content:center; gap:3px; }
+.power-prompt.is-revealing .peek-context > :not(.held-values) { opacity:0; }
+.held-values { position:absolute; inset:0; display:flex; align-items:center; gap:4px; pointer-events:none; }
+.held-values > span { color:#232447; flex:1; min-width:0; text-align:center; }
+.held-values small { display:block; color:#4e5673; font-size:10px; text-overflow:ellipsis; white-space:nowrap; overflow:hidden; }
+.held-values b { display:flex; align-items:center; justify-content:center; font:800 22px/1.2 Arial,sans-serif; }
+.held-values .red b { color:#c22340; }
+.held-values b svg { width:17px; height:17px; position:static; }
+.reveal-focus-mode .playing-card.selected:not(.face-down) .selection-order { display:none; }
+.power-prompt .power-hold {
+  grid-column:2; grid-row:1; font-size:13px; min-height:42px; padding:6px 12px;
+  touch-action:none; user-select:none; -webkit-touch-callout:none; white-space:nowrap;
+}
+@media (max-height:500px) {
+  .power-prompt .power-hold { padding:4px 7px; font-size:11px; }
+}
+@media (prefers-reduced-motion:reduce) { .hand-slot.flight-source::before { animation:none; } }

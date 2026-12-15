@@ -68,7 +68,7 @@ async (page) => {
 
     // A removed offline browser must not silently recover the deleted seat.
     await mayaContext.setOffline(false);
-    await maya.getByRole('heading', { name: 'Know your cards. Trust your read.' }).waitFor({ timeout: 15_000 });
+    await maya.getByRole('heading', { name: 'Know your cards.' }).waitFor({ timeout: 15_000 });
     await maya.getByText('The host removed your seat from this table.').waitFor();
     if (maya.url() !== 'http://localhost:5173/') throw new Error(`Removed seat kept its private-room URL: ${maya.url()}`);
 
@@ -77,7 +77,7 @@ async (page) => {
     await page.locator('.profile-chip').click();
     await page.getByRole('button', { name: 'Leave table' }).click();
     await page.getByRole('button', { name: 'Leave', exact: true }).click();
-    await page.getByRole('heading', { name: 'Know your cards. Trust your read.' }).waitFor();
+    await page.getByRole('heading', { name: 'Know your cards.' }).waitFor();
     await alex.getByRole('button', { name: /Manage pause 1/ }).waitFor({ timeout: 12_000 });
     await alex.getByRole('button', { name: /Manage pause 1/ }).click();
     if (await alex.locator('.pause-player-list strong').textContent() !== 'Brian') throw new Error('Host transfer did not expose the departed host to the new host.');

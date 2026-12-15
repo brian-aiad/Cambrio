@@ -26,11 +26,11 @@ Every power enters target selection immediately after the power card is discarde
 
 ## Stacking
 
-- A normal discard opens one stack race until a later normal discard or one successful stack.
+- A normal discard opens one stack race until the next draw or one successful stack, whichever comes first.
 - Any player with at least one owned card, including the discarder, may tap any table card directly while the stack window is open. There is no separate Stack-mode button. Matching uses rank only.
 - The first valid request received by the authoritative server wins. A wrong target stays with its owner and the guesser receives one unseen penalty card. The guesser may retry and receives another penalty for each miss.
 - A successful card is discarded, closes the race, does not activate a power, and cannot be chained.
-- If the stacked card belonged to another player, the stacker must give that player any one of their own remaining cards. The transfer is hidden and mandatory.
+- If the stacked card belonged to another player who still has cards, the stacker must give that player any one of their own remaining cards. The transfer is hidden and mandatory. Removing the last card starts the ending sequence and skips the transfer.
 - Stacking stays live during powers and does not cancel an already-offered power.
 
 ## Board interaction contract
@@ -42,11 +42,11 @@ Every power enters target selection immediately after the power card is discarde
 
 ## Ending and scoring
 
-- A player may call Cambio at any time during active play. The first call starts ending mode. Reaching zero cards also starts it automatically if it has not begun.
+- A player may call Cambrio at any time during active play. The first call starts ending mode. Reaching zero cards also starts it automatically if it has not begun.
 - Finish the current turn, continue clockwise through the triggering player, then complete one full final rotation ending with that player. A trigger during that player's own turn counts that current turn as the first completion.
 - Later calls and later zero-card events do not change the ending queue.
 - A zero-card player never receives cards or initiates stacks. Required turns draw and immediately discard.
-- After the ending queue, reveal and total all cards. Every player tied for the lowest total wins. Calling Cambio has no penalty.
+- After the ending queue, reveal and total all cards. Every player tied for the lowest total wins. Calling Cambrio has no penalty.
 - If the deck empties, retain the top discard and shuffle older discards into the deck. If nothing can be recycled, reveal and score immediately.
 
 ## Multiplayer guarantees

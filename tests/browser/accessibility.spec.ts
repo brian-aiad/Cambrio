@@ -62,7 +62,13 @@ test('keyboard-only power targeting reaches a named legal card and activates it'
   await expect(firstLegalTarget).toBeFocused();
   await expect(firstLegalTarget).toHaveAccessibleName(/tap to peek/i);
   await page.keyboard.press('Enter');
-  await expect(page.locator('.opponent-rail .playing-card:not(.face-down)')).toHaveCount(1);
+  const faces = page.locator('.opponent-rail .playing-card:not(.face-down)');
+  await page.getByRole('button', { name: 'Hold to peek' }).focus();
+  await expect(faces).toHaveCount(0);
+  await page.keyboard.down('Space');
+  await expect(faces).toHaveCount(1);
+  await page.keyboard.up('Space');
+  await expect(faces).toHaveCount(0);
 });
 
 test('forced-colors mode preserves focus and non-color target instructions', async ({ page }) => {

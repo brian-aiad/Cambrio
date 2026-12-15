@@ -2,7 +2,7 @@ import { UserRound } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { RANKS, SUITS, type CardView, type GameView, type PlayerView, type PowerKind, type PowerState } from '../shared/game.js';
 import type { ActionAck, RoomView } from '../shared/protocol.js';
-import { CambrioGlyph, Card, GameTable } from './App.js';
+import { Card, GameTable } from './App.js';
 
 const names = ['Brian', 'Alex', 'Maya', 'Jordan', 'Sam', 'Chris', 'Taylor', 'Devin'];
 const longNames = ["Maximillian O'Neal", 'WWW-WWWW-WWWW-WWWW', 'Alexandria-Montg', 'Jean-Luc Picard', 'Christopher-Taylor', 'María de la Cruz', 'Narrow Illianna', "O'Connor-Wellington"];
@@ -61,7 +61,7 @@ export function VisualAuditApp() {
   const viewer = room.game?.players.find((player) => player.id === room.selfPlayerId);
   return <div className="app-shell visual-audit" data-scene={scene} data-viewer-seat={viewer?.seat ?? viewerIndex}>
     <header className="topbar game-topbar">
-      <a className="brand" href="/" title="Cambrio home"><span className="brand-mark" aria-hidden="true"><CambrioGlyph decorative /></span><span className="brand-word">cambrio</span></a>
+      <a className="brand" href="/" title="Cambrio home"><span className="brand-mark" aria-hidden="true" /><span className="brand-word">cambrio</span></a>
       <div className="top-actions"><span className="connection online"><i />Live</span><button className="profile-chip" aria-label="Profile"><UserRound size={15} /><span>{viewer?.name ?? 'Player'}</span></button></div>
     </header>
     <GameTable room={room} send={send} sendRoom={noop} />

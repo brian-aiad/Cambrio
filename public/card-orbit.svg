@@ -1,19 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="90" height="126" viewBox="0 0 90 126" fill="none">
-  <defs>
-    <linearGradient id="sea" x1="0" y1="0" x2="1" y2="1">
-      <stop stop-color="#3074ce"/><stop offset=".48" stop-color="#2155a9"/><stop offset="1" stop-color="#243d8c"/>
-    </linearGradient>
-    <g id="half">
-      <path d="M0 68 45 23 90 68V0H0Z" fill="#72caff" opacity=".18"/>
-      <path d="m0 49 45-45 45 45M0 58l45-45 45 45" stroke="#b4eeff" opacity=".32"/>
-      <path d="M12 12h14L12 26zM78 12H64l14 14z" fill="#adf3e5"/>
-      <path d="M22 57a24 24 0 0 1 36-14l3-5 6 16-17-1 5-5c-10-6-23-3-30 10z" fill="#fff"/>
-    </g>
-  </defs>
-  <rect width="90" height="126" fill="url(#sea)"/>
-  <use href="#half"/><use href="#half" transform="rotate(180 45 63)"/>
-  <rect x="5" y="5" width="80" height="116" rx="6" stroke="#d1f5ff" stroke-width="2"/>
-  <path d="m45 49 12 14-12 14-12-14z" fill="#8ff6d5"/>
-  <path d="M45 49v14H33zm0 28V63h12z" fill="#fff"/>
-  <path d="m15 63 4-4 4 4-4 4zm52 0 4-4 4 4-4 4z" fill="#bff9ed"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="90" height="126" viewBox="0 0 90 126" preserveAspectRatio="none">
+  <rect width="90" height="126" fill="#2266e7"/>
+  <path fill="#3883fa" d="M0 0h90v25L0 89z"/>
+  <path fill="#1c54ce" d="M0 126h90V71z"/>
+  <path fill="#fff" d="M45 34c4 16 9 23 25 29-16 5-21 12-25 29-4-17-9-24-25-29 16-6 21-13 25-29Z"/>
 </svg>

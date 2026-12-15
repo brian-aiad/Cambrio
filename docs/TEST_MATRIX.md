@@ -109,3 +109,7 @@ Timing samples use one host clock and measure when each browser renders the acce
 | Opponent draw | The active seat in row one covered a hand in row two | Visible hands and an unobstructed decision card, piles and call button |
 | Move feedback | The floating caption could obscure a target | Header caption and persistent turn banner, including compressed moves |
 | Results | Celebration competes with scores | Short crown entrance with immediate rematch and reduced motion |
+
+## Checking move visibility
+
+The online eight-player audit compares each replacement against the chosen seat and slot on all eight screens. It checks that a selected power target stays hidden until held, verifies that the other seven hands show no private face during the hold, and releases before the Black King decision. Browser fixtures cover keyboard and pointer use, focus loss, and revoked reveals on reconnect. Use isolated synthetic guests for the hosted run.

@@ -20,7 +20,7 @@ async (page) => {
     await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 100, downloadThroughput: 1_600_000 / 8, uploadThroughput: 750_000 / 8, connectionType: 'cellular3g' });
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     await cold.goto('http://localhost:4173', { waitUntil: 'networkidle' });
-    await cold.getByRole('heading', { name: 'Know your cards. Trust your read.' }).waitFor();
+    await cold.getByRole('heading', { name: 'Know your cards.' }).waitFor();
     const load = await cold.evaluate(() => {
       const navigation = performance.getEntriesByType('navigation')[0];
       const resources = performance.getEntriesByType('resource');

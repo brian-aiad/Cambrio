@@ -92,7 +92,7 @@ async (page) => {
     await page.screenshot({ path: `${outputRoot}/real-rematch-lobby-390x844.png`, fullPage: true });
 
     await page.getByRole('button', { name: 'Remove Maya' }).click();
-    await waiting.getByRole('heading', { name: 'Know your cards. Trust your read.' }).waitFor();
+    await waiting.getByRole('heading', { name: 'Know your cards.' }).waitFor();
     await waiting.getByText('The host removed your seat from this table.').waitFor();
     await page.getByText('2/8 seated').waitFor();
     if (waiting.url() !== 'http://localhost:5173/') throw new Error(`Host removal kept the stale room URL: ${waiting.url()}`);
@@ -102,7 +102,7 @@ async (page) => {
     await guest.getByText('Leave this table?').waitFor();
     await guest.screenshot({ path: `${outputRoot}/real-leave-confirmation-390x844.png` });
     await guest.getByRole('button', { name: 'Leave', exact: true }).click();
-    await guest.getByRole('heading', { name: 'Know your cards. Trust your read.' }).waitFor();
+    await guest.getByRole('heading', { name: 'Know your cards.' }).waitFor();
     await page.getByText('1/8 seated').waitFor();
     if (guest.url() !== 'http://localhost:5173/') throw new Error(`Leaving the table kept the stale room URL: ${guest.url()}`);
 

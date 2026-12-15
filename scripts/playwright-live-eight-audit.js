@@ -63,7 +63,7 @@ export default async function runLiveEightAudit(page) {
     await Promise.all(pages.map((playerPage) => playerPage.locator('.game-page').waitFor()));
     await queuePage.getByRole('heading', { name: 'Round in progress.' }).waitFor();
     await queuePage.getByRole('button', { name: 'Leave queue' }).click();
-    await queuePage.getByRole('heading', { name: 'Know your cards. Trust your read.' }).waitFor();
+    await queuePage.getByRole('heading', { name: 'Know your cards.' }).waitFor();
     if (queuePage.url() !== `${baseUrl}/`) throw new Error(`Leaving the active queue kept the stale room URL: ${queuePage.url()}`);
 
     for (const playerPage of pages) await playerPage.setViewportSize({ width: 320, height: 568 });

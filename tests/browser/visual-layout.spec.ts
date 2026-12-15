@@ -81,11 +81,15 @@ test('landing page has no horizontal overflow and keeps primary controls tappabl
 test('compact landing puts a direct table action in the first screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/');
-  const entry = page.getByRole('link', { name: /create or join a table/i });
-  await expect(entry).toBeInViewport();
-  await entry.click();
-  await expect(page.locator('#join-table')).toBeInViewport();
-  await expect(page.getByLabel('Your display name')).toBeInViewport();
+  for (const control of ['Your display name', 'Room code']) {
+    await expect(page.getByLabel(control)).toBeInViewport({ ratio: 1 });
+  }
+  for (const action of ['Create private room', 'Join', 'Solo practice']) {
+    await expect(page.getByRole('button', { name: action, exact: true })).toBeInViewport({ ratio: 1 });
+  }
+  await page.getByRole('button', { name: 'Suggest a name' }).click();
+  await expect(page.getByLabel('Your display name')).toHaveValue(/^[A-Za-z]+[0-9]{2}$/);
+  await expect(page.getByRole('button', { name: 'Create private room' })).toBeEnabled();
 });
 
 test('entry form explains requirements and normalizes pasted room codes', async ({ page }) => {
@@ -681,7 +685,12 @@ test('private peek context names the exact slot while observer projections conta
   await page.goto('/__visual-audit?scene=own-reveal&players=8&viewer=0&active=0');
   await expect(page.locator('.power-prompt')).toContainText(/your top left card/i);
   await expect(page.locator('.power-prompt')).toContainText(/only you can see this face/i);
-  await expect(page.locator('.self-zone [aria-label*="5 of clubs"]')).toHaveCount(1);
+  const face = page.locator('.self-zone [aria-label*="5 of clubs"]');
+  await expect(face).toHaveCount(0);
+  await page.locator('.power-hold').dispatchEvent('pointerdown', { button: 0 });
+  await expect(face).toHaveCount(1);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(face).toHaveCount(0);
 
   await page.goto('/__visual-audit?scene=own-reveal&players=8&viewer=2&active=0&observer=1');
   await expect(page.locator('.power-prompt')).toHaveCount(0);

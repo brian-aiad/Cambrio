@@ -6,11 +6,14 @@ async (page) => {
   await page.waitForTimeout(450);
   await page.locator('.self-zone [data-card-id="p0-card-1"]').click();
   await page.locator('.opponent-rail [data-card-id="p1-card-2"]').click();
-  await page.waitForTimeout(180);
+  await page.locator('.power-hold').focus();
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(280);
   if (await page.locator('.playing-card:not(.face-down)').count() !== 3) throw new Error('Black King did not reveal exactly two targets plus discard.');
   if (await page.locator('.playing-card.selected:not(.face-down)').count() !== 2) throw new Error('Black King did not focus both selected positions.');
   await page.screenshot({ path: `${root}/black-king-focused-reveal.png` });
-  await page.waitForTimeout(1_750);
+  await page.keyboard.up('Space');
+  await page.locator('.power-hold').waitFor({ state: 'detached' });
   if (!(await page.locator('.interaction-prompt').textContent())?.includes('Choose whether these two cards switch places.') || await page.locator('.playing-card:not(.face-down)').count() !== 1) throw new Error('Black King did not conceal before the decision.');
   await page.getByRole('button', { name: 'Swap cards', exact: true }).click();
   await page.waitForTimeout(100);
