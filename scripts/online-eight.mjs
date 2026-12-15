@@ -21,6 +21,8 @@ const sizes = [
 ];
 const browser = await chromium.launch();
 const pages = [];
+const streams = [];
+const started = Date.now();
 const errors = [],
   timings = [],
   requests = [],
@@ -45,6 +47,9 @@ async function guest(i, url) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: width < 1000 });
   page.setDefaultTimeout(14000);
   page.on('pageerror', (e) => errors.push([i, e.message.slice(0, 150)]));
+  page.on('response', (response) => {
+    if (response.url().endsWith('/api/signal')) streams.push([i, response.status(), Date.now() - started]);
+  });
   page.on('requestfinished', (req) => {
     if (!req.url().endsWith('/api/realtime')) return;
     const body = req.postDataJSON();
@@ -354,6 +359,7 @@ try {
     errors,
     issues,
     timings,
+    streams,
     requests,
     actions,
     perf,

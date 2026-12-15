@@ -98,3 +98,43 @@ it.each(['current', 'behind', 'stalled', 'disconnected'])('handles signals durin
     history.replaceState(null, '', '/');
   }
 });
+
+it('keeps the first subscription until its replacement is ready and cancels both on exit', async () => {
+  vi.stubEnv('VITE_HTTP_TRANSPORT', 'true');
+  vi.useFakeTimers();
+  const membership = { roomCode: 'PLAY2458', playerId: 'test-1', waiting: false };
+  history.replaceState(null, '', '/room/PLAY2458');
+  sessionStorage.setItem('cambrio:http-membership', JSON.stringify(membership));
+  const streams: Array<{ signal: AbortSignal; ready: () => void }> = [];
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (!url.endsWith('/api/signal')) return Response.json({ membership, state: { code: membership.roomCode, revision: 1 } });
+    return new Response(new ReadableStream<Uint8Array>({
+      start(controller) {
+        const ready = () => controller.enqueue(new TextEncoder().encode('data: subscribe,room,1\n\n'));
+        streams.push({ signal: init.signal!, ready });
+        init.signal!.addEventListener('abort', () => controller.close());
+      },
+    }));
+  });
+  const transport = createClientTransport(location.origin, { visitorId: 'test-visitor', anonymous: true });
+  try {
+    streams[0].ready();
+    await vi.advanceTimersByTimeAsync(48_100);
+    expect(streams).toHaveLength(2);
+    expect(streams[0].signal.aborted).toBe(false);
+    streams[1].ready();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(streams[0].signal.aborted).toBe(true);
+    expect(streams[1].signal.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(48_100);
+    expect(streams).toHaveLength(3);
+    transport.disconnect();
+    await vi.advanceTimersByTimeAsync(65_000);
+    expect(streams).toHaveLength(3);
+    expect(streams.every(stream => stream.signal.aborted)).toBe(true);
+  } finally {
+    transport.disconnect();
+    sessionStorage.removeItem('cambrio:http-membership');
+    history.replaceState(null, '', '/');
+  }
+});

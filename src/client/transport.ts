@@ -54,6 +54,7 @@ class HttpRealtimeTransport implements ClientTransport {
   private catchUpRunning = false;
   private signalRoomCode?: string;
   private signalController?: AbortController;
+  private retiringSignal?: AbortController;
   private signalRetryTimer?: number;
   private signalGeneration = 0;
   private readonly endpoint: string;
@@ -87,6 +88,8 @@ class HttpRealtimeTransport implements ClientTransport {
     window.removeEventListener('online', this.wakeWhenVisible);
     window.removeEventListener('pageshow', this.wakeWhenVisible);
     this.signalGeneration += 1;
+    this.retiringSignal?.abort();
+    this.retiringSignal = undefined;
     this.signalController?.abort();
     window.clearTimeout(this.signalRetryTimer);
     window.clearTimeout(this.catchUpTimer);
@@ -231,6 +234,8 @@ class HttpRealtimeTransport implements ClientTransport {
     this.pendingRevision = -1;
     this.revisionScope.follow(roomCode);
     const generation = ++this.signalGeneration;
+    this.retiringSignal?.abort();
+    this.retiringSignal = undefined;
     this.signalController?.abort();
     window.clearTimeout(this.signalRetryTimer);
     window.clearTimeout(this.catchUpTimer);
@@ -243,7 +248,16 @@ class HttpRealtimeTransport implements ClientTransport {
   private async openSignalStream(roomCode: string, generation: number) {
     if (!this.membership || !this.active || generation !== this.signalGeneration) return;
     const controller = new AbortController();
+    // api/signal has a 60 s hosting limit. Keep the existing subscription
+    // receiving moves until the next one receives its first frame.
+    this.retiringSignal = this.signalController;
     this.signalController = controller;
+    let renew: number | undefined;
+    const retirePrevious = () => {
+      if (this.signalController !== controller) return;
+      this.retiringSignal?.abort();
+      this.retiringSignal = undefined;
+    };
     try {
       const response = await fetch(this.signalEndpoint, {
         method: 'POST',
@@ -262,7 +276,13 @@ class HttpRealtimeTransport implements ClientTransport {
       let buffered = '';
       while (this.active && generation === this.signalGeneration) {
         const { value, done } = await reader.read();
-        if (done) break;
+        if (done || controller.signal.aborted || generation !== this.signalGeneration) break;
+        if (renew === undefined && this.signalController === controller) {
+          retirePrevious();
+          renew = window.setTimeout(() => {
+            if (this.signalController === controller) void this.openSignalStream(roomCode, generation);
+          }, 48_000);
+        }
         buffered += decoder.decode(value, { stream: true });
         const lines = buffered.split(/\r?\n/);
         buffered = lines.pop() ?? '';
@@ -274,8 +294,13 @@ class HttpRealtimeTransport implements ClientTransport {
       // Polling is the correctness path. A transient acceleration-stream
       // outage is expected to reconnect quietly instead of spamming consoles.
     } finally {
-      if (this.signalController === controller) this.signalController = undefined;
-      if (!controller.signal.aborted && this.active && generation === this.signalGeneration && roomCode === this.signalRoomCode) {
+      window.clearTimeout(renew);
+      const current = this.signalController === controller;
+      if (current) {
+        retirePrevious();
+        this.signalController = undefined;
+      }
+      if (current && !controller.signal.aborted && this.active && generation === this.signalGeneration && roomCode === this.signalRoomCode) {
         this.signalRetryTimer = window.setTimeout(() => {
           this.signalRetryTimer = undefined;
           void this.openSignalStream(roomCode, generation);
