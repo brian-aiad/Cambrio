@@ -50,6 +50,8 @@ class HttpRealtimeTransport implements ClientTransport {
   private readonly revisionScope = new RoomRevisionScope();
   private pollRequested = false;
   private pendingRevision = -1;
+  private catchUpTimer?: number;
+  private catchUpRunning = false;
   private signalRoomCode?: string;
   private signalController?: AbortController;
   private signalRetryTimer?: number;
@@ -87,6 +89,8 @@ class HttpRealtimeTransport implements ClientTransport {
     this.signalGeneration += 1;
     this.signalController?.abort();
     window.clearTimeout(this.signalRetryTimer);
+    window.clearTimeout(this.catchUpTimer);
+    this.catchUpTimer = undefined;
     this.signalController = undefined;
     this.signalRoomCode = undefined;
     this.setConnected(false);
@@ -200,6 +204,8 @@ class HttpRealtimeTransport implements ClientTransport {
   }
 
   private consume(response: HttpResponse) {
+    if (response.state && !acceptRoomRevision(this.revisionScope.latestRevision, response.state.revision) &&
+        response.state.code === this.revisionScope.roomCode) return;
     if (response.membership) {
       this.membership = response.membership;
       storeHttpMembership(response.membership);
@@ -227,6 +233,8 @@ class HttpRealtimeTransport implements ClientTransport {
     const generation = ++this.signalGeneration;
     this.signalController?.abort();
     window.clearTimeout(this.signalRetryTimer);
+    window.clearTimeout(this.catchUpTimer);
+    this.catchUpTimer = undefined;
     this.signalController = undefined;
     this.signalRoomCode = roomCode;
     if (roomCode && this.active) void this.openSignalStream(roomCode, generation);
@@ -283,12 +291,37 @@ class HttpRealtimeTransport implements ClientTransport {
       const signal = typeof frame[2] === 'string' ? JSON.parse(frame[2]) as { revision?: unknown; actorPlayerId?: unknown } : frame[2] as { revision?: unknown; actorPlayerId?: unknown } | undefined;
       if (signal?.actorPlayerId === this.membership?.playerId) return;
       if (typeof signal?.revision === 'number' && signal.revision <= this.revisionScope.latestRevision) return;
+      if (typeof signal?.revision === 'number') this.scheduleCatchUp(signal.revision);
       if (this.polling && typeof signal?.revision === 'number') {
         this.pendingRevision = Math.max(this.pendingRevision, signal.revision);
       } else this.requestImmediatePoll();
     } catch {
       // Subscription acknowledgements and keep-alive frames carry no state.
     }
+  }
+
+  // A committed move can arrive while a slow heartbeat is waiting for the
+  // room lock. Give the normal sync a head start, then allow one concurrent
+  // snapshot read. Never retry a player action or send a second heartbeat.
+  private scheduleCatchUp(revision: number) {
+    const membership = this.membership;
+    if (!membership || document.hidden || this.catchUpTimer !== undefined || this.catchUpRunning) return;
+    const generation = this.signalGeneration;
+    const current = () => this.active && generation === this.signalGeneration &&
+      sameMembership(membership, this.membership) && this.revisionScope.latestRevision < revision;
+    this.catchUpTimer = window.setTimeout(async () => {
+      this.catchUpTimer = undefined;
+      if (!current() || document.hidden) return;
+      this.catchUpRunning = true;
+      try {
+        const response = await this.request({ operation: 'sync', membership, presence: false }, 1_500);
+        if (current() && response.state && (response.state.revision ?? -1) >= revision) this.consume(response);
+      } catch {
+        // The regular poll owns recovery and connection status.
+      } finally {
+        this.catchUpRunning = false;
+      }
+    }, 135);
   }
 
   private restoreMembership(): HttpResponse['membership'] {

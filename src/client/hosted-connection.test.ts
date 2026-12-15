@@ -44,7 +44,8 @@ describe('hosted connection lifecycle', () => {
   });
 });
 
-it.each([4, 5])('coalesces revision notifications during sync without dropping newer state (%i)', async revision => {
+it.each(['current', 'behind', 'stalled', 'disconnected'])('handles signals during a %s sync', async scenario => {
+  const revision = scenario === 'current' ? 4 : 5;
   vi.stubEnv('VITE_HTTP_TRANSPORT', 'true');
   vi.useFakeTimers();
   const membership = { roomCode: 'PLAY2458', playerId: 'test-1', waiting: false };
@@ -52,10 +53,18 @@ it.each([4, 5])('coalesces revision notifications during sync without dropping n
   sessionStorage.setItem('cambrio:http-membership', JSON.stringify(membership));
   let send!: ReadableStreamDefaultController<Uint8Array>;
   const stream = new ReadableStream<Uint8Array>({ start(controller) { send = controller; } });
-  let finish!: (response: Response) => void;
-  const sync = vi.fn(() => new Promise<Response>(resolve => { finish = resolve; }));
-  vi.stubGlobal('fetch', (url: string) => url.endsWith('/api/signal') ? Promise.resolve(new Response(stream)) : sync());
+  const replies: Array<(response: Response) => void> = [];
+  const sync = vi.fn((body: string) => {
+    if (replies.length) expect(JSON.parse(body)).toEqual({ operation: 'sync', membership, presence: false });
+    return new Promise<Response>(resolve => { replies.push(resolve); });
+  });
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) => url.endsWith('/api/signal') ? Promise.resolve(new Response(stream)) : sync(String(init.body)));
   const transport = createClientTransport(location.origin, { visitorId: 'test-visitor', anonymous: true });
+  const revisions: number[] = [];
+  transport.on('room:state', room => revisions.push(room.revision ?? -1));
+  const snapshot = (version: number) => Response.json({ membership, state: {
+    code: membership.roomCode, phase: 'game', revision: version, marker: version,
+  } });
   try {
     await vi.advanceTimersByTimeAsync(1);
     for (const number of [revision, 3]) {
@@ -63,9 +72,25 @@ it.each([4, 5])('coalesces revision notifications during sync without dropping n
     }
     await vi.advanceTimersByTimeAsync(1);
     expect(sync).toHaveBeenCalledOnce();
-    finish(Response.json({ membership, state: { code: membership.roomCode, phase: 'game', revision: 4 } }));
+    if (scenario === 'disconnected') {
+      transport.disconnect();
+      await vi.advanceTimersByTimeAsync(300);
+      expect(sync).toHaveBeenCalledOnce();
+      return;
+    }
+    if (scenario === 'stalled') {
+      await vi.advanceTimersByTimeAsync(300);
+      expect(sync).toHaveBeenCalledTimes(2);
+      replies[1](snapshot(5));
+      await vi.advanceTimersByTimeAsync(1);
+      expect(revisions).toEqual([5]);
+    }
+    replies[0](snapshot(4));
     await vi.advanceTimersByTimeAsync(5);
+    if (scenario === 'behind') replies[1](snapshot(5));
+    await vi.advanceTimersByTimeAsync(160);
     expect(sync).toHaveBeenCalledTimes(revision === 4 ? 1 : 2);
+    expect(revisions).toEqual(scenario === 'stalled' ? [5] : scenario === 'behind' ? [4, 5] : [4]);
   } finally {
     transport.disconnect();
     send.close();
